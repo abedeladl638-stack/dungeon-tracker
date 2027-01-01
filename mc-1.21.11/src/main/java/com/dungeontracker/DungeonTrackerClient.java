@@ -4,6 +4,9 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.api.ClientModInitializer;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
@@ -15,12 +18,15 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 public class DungeonTrackerClient implements ClientModInitializer {
-    private boolean showHud = true;
+    private boolean openMenu = false;
     private int ticksLeft = -1;
 
     @Override
     public void onInitializeClient() {
         Tracker tracker = new Tracker(FabricLoader.getInstance().getConfigDir().resolve("dungeontracker"));
+
+        KeyMapping menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.dungeontracker.menu", InputConstants.KEY_RSHIFT, KeyMapping.Category.MISC));
 
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (!overlay && tracker.onChat(message.getString(), System.currentTimeMillis(),
@@ -36,6 +42,11 @@ public class DungeonTrackerClient implements ClientModInitializer {
                 tracker.cancelRun();
                 return;
             }
+            while (menuKey.consumeClick()) openMenu = true;
+            if (openMenu) {
+                openMenu = false;
+                client.setScreen(new Menu(tracker));
+            }
             tracker.addPoint(client.player.getX(), client.player.getY(), client.player.getZ());
             if (ticksLeft < 0 || ticksLeft-- > 0) return;
             String command = tracker.setting("command", "");
@@ -43,7 +54,7 @@ public class DungeonTrackerClient implements ClientModInitializer {
         });
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("dungeontracker", "hud"), (graphics, delta) -> {
-            if (!showHud) return;
+            if (!tracker.setting("hud", "true").equals("true")) return;
             int y = 5;
             for (String line : tracker.summary()) {
                 graphics.drawString(Minecraft.getInstance().font, line, 5, y, 0xFFFFFFFF);
@@ -57,6 +68,10 @@ public class DungeonTrackerClient implements ClientModInitializer {
                     for (String line : tracker.summary()) ctx.getSource().sendFeedback(Component.literal(line));
                     return 1;
                 })
+                .then(ClientCommandManager.literal("menu").executes(ctx -> {
+                    openMenu = true;
+                    return 1;
+                }))
                 .then(ClientCommandManager.literal("stats").executes(ctx -> {
                     for (String line : tracker.stats()) ctx.getSource().sendFeedback(Component.literal(line));
                     return 1;
@@ -91,7 +106,7 @@ public class DungeonTrackerClient implements ClientModInitializer {
                         return 1;
                     })))
                 .then(ClientCommandManager.literal("hud").executes(ctx -> {
-                    showHud = !showHud;
+                    tracker.set("hud", String.valueOf(!tracker.setting("hud", "true").equals("true")));
                     return 1;
                 }))
                 .then(ClientCommandManager.literal("final").then(

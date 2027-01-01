@@ -16,6 +16,7 @@ INSTALL
 Put the .jar and the Fabric API .jar for your Minecraft version in your mods folder.
 
 IN GAME
+Right Shift or /dungeons menu   open the menu
 /dungeons               show your counts
 /dungeons hud           hide or show the on-screen counter
 /dungeons final <name>  mark a boss as a final boss (copy the name exactly)

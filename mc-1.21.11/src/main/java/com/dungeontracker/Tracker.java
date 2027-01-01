@@ -130,13 +130,64 @@ public class Tracker {
         return lines;
     }
 
-    /** Empty filter = all dungeons. Items merge only when name and chance both match. */
+
+    public List<String> summary() {
+        List<String> lines = new ArrayList<>();
+        lines.add("\u00a76Dungeon Tracker");
+        lines.add("Completed: \u00a76" + totalRuns());
+        if (setting("hudDungeons", "true").equals("true")) {
+            for (String name : dungeons()) {
+                long count = number("run." + name + ".count");
+                if (count > 0) lines.add("  " + name + ": \u00a76" + count);
+            }
+        }
+        if (setting("hudDrops", "true").equals("true")) {
+            lines.add("\u00a7dDrops:");
+            for (String drop : dropsFor("")) lines.add("  \u00a7b" + drop);
+        }
+        return lines;
+    }
+
+    public TreeSet<String> dungeons() {
+        TreeSet<String> names = new TreeSet<>();
+        for (String key : data.stringPropertyNames()) {
+            if (key.startsWith("run.") && key.endsWith(".count")) names.add(key.substring(4, key.length() - 6));
+            if (key.startsWith("drop.")) names.add(key.substring(5, key.indexOf('|')));
+        }
+        return names;
+    }
+
+    /** Empty name = all dungeons. */
+    public List<String> statsFor(String name) {
+        List<String> lines = new ArrayList<>();
+        if (name.isEmpty()) {
+            lines.add("Completed: \u00a76" + totalRuns());
+            return lines;
+        }
+        long count = number("run." + name + ".count");
+        lines.add("Completed: \u00a76" + count);
+        if (count > 0) {
+            lines.add("Best time: \u00a7a" + time(number("run." + name + ".best")));
+            lines.add("Average: " + time(number("run." + name + ".total") / count));
+        }
+        return lines;
+    }
+
     public List<String> drops(String filter) {
+        return collect(filter.toLowerCase(), false);
+    }
+
+    public List<String> dropsFor(String name) {
+        return collect(name, !name.isEmpty());
+    }
+
+    /** Items merge only when name and chance both match. */
+    private List<String> collect(String filter, boolean exact) {
         java.util.Map<String, Long> totals = new java.util.TreeMap<>();
         for (String key : data.stringPropertyNames()) {
             if (!key.startsWith("drop.")) continue;
             String[] part = key.substring(5).split("\\|");
-            if (!part[0].toLowerCase().contains(filter.toLowerCase())) continue;
+            if (exact ? !part[0].equals(filter) : !part[0].toLowerCase().contains(filter)) continue;
             totals.merge(part[1] + " (1 in " + part[2] + ")", number(key), Long::sum);
         }
         List<String> lines = new ArrayList<>();
@@ -183,18 +234,6 @@ public class Tracker {
         return total;
     }
 
-    public List<String> summary() {
-        List<String> lines = new ArrayList<>();
-        lines.add("Dungeons done: " + totalRuns());
-        for (String key : new TreeSet<>(data.stringPropertyNames())) {
-            if (key.startsWith("run.") && key.endsWith(".count")) {
-                lines.add("  " + key.substring(4, key.length() - 6) + ": " + number(key));
-            }
-        }
-        lines.add("Drops:");
-        for (String drop : drops("")) lines.add("  " + drop);
-        return lines;
-    }
 
     private void save() {
         try (Writer w = Files.newBufferedWriter(dir.resolve("data.properties"), StandardCharsets.UTF_8)) {
