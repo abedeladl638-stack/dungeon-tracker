@@ -187,10 +187,12 @@ public class Tracker {
         List<String> lines = new ArrayList<>();
         lines.add("Dungeons done: " + totalRuns());
         for (String key : new TreeSet<>(data.stringPropertyNames())) {
-            if (!key.startsWith("kills.")) continue;
-            String boss = key.substring(6);
-            lines.add(boss + (isFinal(boss) ? "" : " (mini boss)") + ": " + kills(boss));
+            if (key.startsWith("run.") && key.endsWith(".count")) {
+                lines.add("  " + key.substring(4, key.length() - 6) + ": " + number(key));
+            }
         }
+        lines.add("Drops:");
+        for (String drop : drops("")) lines.add("  " + drop);
         return lines;
     }
 
