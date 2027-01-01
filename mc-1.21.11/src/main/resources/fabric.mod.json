@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "dungeontracker",
+  "version": "${version}",
+  "name": "Dungeon Tracker",
+  "description": "Counts dungeon boss kills from chat.",
+  "environment": "client",
+  "entrypoints": { "client": ["com.dungeontracker.DungeonTrackerClient"] },
+  "depends": { "minecraft": "1.21.11", "fabricloader": ">=0.20.1", "fabric-api": "*" }
+}
