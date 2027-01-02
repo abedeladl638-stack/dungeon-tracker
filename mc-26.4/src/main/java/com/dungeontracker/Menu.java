@@ -347,6 +347,13 @@ public class Menu extends Screen {
         button(g, 272, 220, 100, 16, "Resync: " + (resync ? "ON" : "OFF"), resync,
                 () -> tracker.set("beaconResync", String.valueOf(!resync)));
         button(g, 115, 220, 150, 16, "\u2725 Drag Panels", false, () -> minecraft.gui.setScreen(new MoveScreen(tracker, timers)));
+        long[] steps = {-10, -1, 1, 10};
+        for (int i = 0; i < steps.length; i++) {
+            long step = steps[i];
+            button(g, 8 + i * 26, 220, 25, 16, (step > 0 ? "+" : "") + step + "s", false, () -> timers.adjust(step * 1000));
+        }
+        long moved = timers.offset() / 1000;
+        g.drawString(font, "Beacon: " + (moved > 0 ? "+" : "") + moved + "s", 8, 209, 0xFF9AA0AE);
         int y = 180;
         for (Tracker.Row row : timers.rows(System.currentTimeMillis())) {
             g.centeredText(font, row.text(), W / 2, y, 0xFF000000 | row.color());

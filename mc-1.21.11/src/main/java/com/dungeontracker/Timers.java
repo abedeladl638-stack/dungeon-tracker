@@ -22,6 +22,15 @@ public class Timers {
         return Long.parseLong(tracker.setting(key, "0"));
     }
 
+    /** Your own correction, in milliseconds. It is kept when the timer syncs again. */
+    public long offset() {
+        return get("beaconOffset");
+    }
+
+    public void adjust(long ms) {
+        tracker.set("beaconOffset", String.valueOf(offset() + ms));
+    }
+
     /** Returns true when a Dungeon Frenzy has just started. */
     public boolean read(String raw, long now) {
         String line = raw.replaceAll("\u00a7.", "").trim();
@@ -64,7 +73,7 @@ public class Timers {
     public boolean beaconSoon(long now) {
         long next = get("beaconNext");
         if (next == 0) return false;
-        long left = Math.floorMod(next - now, BEACON);
+        long left = Math.floorMod(next + offset() - now, BEACON);
         if (left == 0 || left > 30_000 || Math.abs(now + left - warnedFor) < MIN) return false;
         warnedFor = now + left;
         return true;
@@ -82,7 +91,7 @@ public class Timers {
             if (next == 0) {
                 rows.add(new Tracker.Row("Beacons: waiting for reset", 0x9AA0AE));
             } else {
-                long left = Math.floorMod(next - now, BEACON); // exact cycle, so it rolls over by itself
+                long left = Math.floorMod(next + offset() - now, BEACON); // exact cycle, so it rolls over by itself
                 rows.add(new Tracker.Row("Beacons: " + span(left), left < MIN ? 0xFF5555 : 0x55FFFF));
             }
         }

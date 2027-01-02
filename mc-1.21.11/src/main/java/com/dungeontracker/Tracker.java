@@ -461,7 +461,11 @@ public class Tracker {
     /** Every known drop of one dungeon, to choose panel items from. */
     public List<String> trackable(String dungeon) {
         java.util.Set<String> names = new TreeSet<>();
-        for (String key : items(dungeon).keySet()) names.add(title(key.split("\\|")[0]));
+        for (String key : items(dungeon).keySet()) {
+            String n = key.split("\\|")[0];
+            // Capsules the panel already shows are left off this list.
+            if (!n.endsWith("capsule") && !n.contains("module bag")) names.add(title(n));
+        }
         return new ArrayList<>(names);
     }
 
