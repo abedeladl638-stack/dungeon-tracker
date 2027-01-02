@@ -521,7 +521,7 @@ public class Menu extends Screen {
     }
 
     private void soundRow(GuiGraphicsExtractor g, String kind, String label, int y) {
-        int tone = Alerts.tone(tracker, kind), volume = number(kind + "Volume", 50);
+        int tone = Alerts.tone(tracker, kind), volume = number(kind + "Volume", Alerts.defaultVolume(kind));
         g.text(font, label, 14, y + 4, 0xFFFFFFFF);
         button(g, 60, y, 80, 16, Alerts.TONES[tone], false, () -> {
             tracker.set(kind + "Tone", String.valueOf((tone + 1) % Alerts.TONES.length));

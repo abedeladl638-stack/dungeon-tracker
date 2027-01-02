@@ -155,6 +155,7 @@ public class DungeonTrackerClient implements ClientModInitializer {
             }
             timers.online(System.currentTimeMillis());
             tracker.tick(System.currentTimeMillis());
+            Alerts.tick(tracker);
             if (timers.beaconSoon(System.currentTimeMillis()) && tracker.setting("beaconWarning", "true").equals("true")) {
                 beaconAt = System.currentTimeMillis();
                 Alerts.play(tracker, "beacon");
@@ -221,11 +222,12 @@ public class DungeonTrackerClient implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("dungeontracker", "beacon"), (graphics, delta) -> {
             if (System.currentTimeMillis() - beaconAt >= 3000) return;
             var font = Minecraft.getInstance().font;
-            String title = "\u00a7l\u23f3 Beacons reset in 30 seconds";
+            String title = "\u00a7l\u26a0 Beacons are resetting in 30 seconds \u26a0";
             graphics.pose().pushMatrix();
             graphics.pose().translate(graphics.guiWidth() / 2f, graphics.guiHeight() * 0.22f);
-            graphics.pose().scale(1.5f, 1.5f);
-            graphics.drawString(font, title, -font.width(title) / 2, 0, 0xFF55FFFF);
+            float scale = Math.min(2.5f, (graphics.guiWidth() - 20f) / font.width(title));
+            graphics.pose().scale(scale, scale);
+            graphics.drawString(font, title, -font.width(title) / 2, 0, 0xFFFF2222);
             graphics.pose().popMatrix();
         });
 
