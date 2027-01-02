@@ -27,7 +27,10 @@ public class Timers {
         String line = raw.replaceAll("\u00a7.", "").trim();
         if (line.contains("\u00bb")) return false; // a player talking
         if (RESET.matcher(line).find()) {
-            tracker.set("beaconNext", String.valueOf(now + BEACON));
+            // With resync off, a reset (such as one forced by an admin) leaves your schedule alone.
+            if (get("beaconNext") == 0 || tracker.setting("beaconResync", "true").equals("true")) {
+                tracker.set("beaconNext", String.valueOf(now + BEACON));
+            }
             return false;
         }
         Matcher m = COUNTDOWN.matcher(line);
@@ -53,6 +56,18 @@ public class Timers {
         }
         seenOnline = now;
         tracker.set("lastOnline", String.valueOf(now));
+    }
+
+    private long warnedFor = 0;
+
+    /** True once per cycle, when the beacons are 30 seconds from resetting. */
+    public boolean beaconSoon(long now) {
+        long next = get("beaconNext");
+        if (next == 0) return false;
+        long left = Math.floorMod(next - now, BEACON);
+        if (left == 0 || left > 30_000 || Math.abs(now + left - warnedFor) < MIN) return false;
+        warnedFor = now + left;
+        return true;
     }
 
     private static String span(long ms) {

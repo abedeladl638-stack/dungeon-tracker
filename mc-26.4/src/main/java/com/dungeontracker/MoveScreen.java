@@ -13,6 +13,7 @@ public class MoveScreen extends Screen {
     private final Timers timers;
     private int[] panel, clock, title;
     private String dragging = null;
+    private boolean moved = false;
     private double offsetX, offsetY;
     private int guiWidth, guiHeight;
 
@@ -26,7 +27,7 @@ public class MoveScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor g) {
         guiWidth = g.guiWidth();
         guiHeight = g.guiHeight();
-        g.centeredText(font, "Drag a box to move it. Press Esc when done.", width / 2, height / 2, 0xFFFFFFFF);
+        g.centeredText(font, "Drag a box to move it. Click a capsule to colour it. Esc when done.", width / 2, height / 2, 0xFFFFFFFF);
         panel = Hud.box(g, font, tracker, tracker.panel(), "hud", tracker.setting("corner", "0"),
                 tracker.setting("hudSize", "100"), tracker.setting("hudBackground", "true").equals("true"));
         List<Tracker.Row> rows = new ArrayList<>();
@@ -40,6 +41,7 @@ public class MoveScreen extends Screen {
     private boolean grab(String name, int[] box, double x, double y) {
         if (box == null || x < box[0] || y < box[1] || x > box[0] + box[2] || y > box[1] + box[3]) return false;
         dragging = name;
+        moved = false;
         offsetX = x - box[0];
         offsetY = y - box[1];
         return true;
@@ -55,6 +57,8 @@ public class MoveScreen extends Screen {
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
         int[] box = "wave".equals(dragging) ? title : "hud".equals(dragging) ? panel : "timer".equals(dragging) ? clock : null;
         if (box == null) return false;
+        if (!moved && Math.abs(event.x() - offsetX - box[0]) < 3 && Math.abs(event.y() - offsetY - box[1]) < 3) return true;
+        moved = true;
         tracker.set(dragging + "X", share(event.x() - offsetX, guiWidth - box[2]));
         tracker.set(dragging + "Y", share(event.y() - offsetY, guiHeight - box[3]));
         return true;
@@ -67,8 +71,23 @@ public class MoveScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        String clicked = "hud".equals(dragging) && !moved ? capsuleAt(event.y()) : null;
         dragging = null;
+        if (clicked != null) minecraft.gui.setScreen(new Menu(tracker, timers).colorFor(clicked));
         return true;
+    }
+
+    /** The capsule named on the panel row at this height, or null. */
+    private String capsuleAt(double y) {
+        if (panel == null) return null;
+        double inside = (y - panel[1]) * 100 / Integer.parseInt(tracker.setting("hudSize", "100"));
+        int row = (int) Math.floor((inside - 18) / 11) + 1;
+        List<Tracker.Row> rows = tracker.panel();
+        if (inside < 18 || row >= rows.size()) return null;
+        String text = rows.get(row).text();
+        if (!text.contains("Capsule") && !text.contains("Module Bag")) return null;
+        int colon = text.indexOf(':');
+        return (colon < 0 ? text : text.substring(0, colon)).replaceFirst("^Since ", "");
     }
 
     @Override

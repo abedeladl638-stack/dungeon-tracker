@@ -25,6 +25,7 @@ import net.minecraft.resources.Identifier;
 public class DungeonTrackerClient implements ClientModInitializer {
     private boolean openMenu = false;
     private long waveAt = 0;
+    private long beaconAt = 0;
     private final Abilities abilities = new Abilities();
     private int ticksLeft = -1;
 
@@ -159,6 +160,10 @@ public class DungeonTrackerClient implements ClientModInitializer {
             }
             timers.online(System.currentTimeMillis());
             tracker.tick(System.currentTimeMillis());
+            if (timers.beaconSoon(System.currentTimeMillis()) && tracker.setting("beaconWarning", "true").equals("true")) {
+                beaconAt = System.currentTimeMillis();
+                Alerts.play(tracker, "beacon");
+            }
             tracker.addPoint(client.player.getX(), client.player.getY(), client.player.getZ());
             if (ticksLeft < 0 || ticksLeft-- > 0) return;
             String command = tracker.setting("command", "");
@@ -216,6 +221,17 @@ public class DungeonTrackerClient implements ClientModInitializer {
             if (Minecraft.getInstance().gui.screen() instanceof MoveScreen) return;
             int alpha = age < 800 ? 255 : (int) (255 * (1000 - age) / 200);
             Hud.wave(graphics, Minecraft.getInstance().font, tracker, 0.7f + 0.3f * Math.min(1f, age / 150f), alpha);
+        });
+
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("dungeontracker", "beacon"), (graphics) -> {
+            if (System.currentTimeMillis() - beaconAt >= 3000) return;
+            var font = Minecraft.getInstance().font;
+            String title = "\u00a7l\u23f3 Beacons reset in 30 seconds";
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(graphics.guiWidth() / 2f, graphics.guiHeight() * 0.22f);
+            graphics.pose().scale(1.5f, 1.5f);
+            graphics.text(font, title, -font.width(title) / 2, 0, 0xFF55FFFF);
+            graphics.pose().popMatrix();
         });
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registry) -> {

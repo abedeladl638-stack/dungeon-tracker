@@ -342,6 +342,9 @@ public class Menu extends Screen {
             tracker.set("timerCorner", String.valueOf((c + 1) % 4));
             tracker.set("timerX", "");
         });
+        boolean resync = tracker.setting("beaconResync", "true").equals("true");
+        button(g, 272, 220, 100, 16, "Resync: " + (resync ? "ON" : "OFF"), resync,
+                () -> tracker.set("beaconResync", String.valueOf(!resync)));
         button(g, 115, 220, 150, 16, "\u2725 Drag Panels", false, () -> minecraft.gui.setScreen(new MoveScreen(tracker, timers)));
         int y = 180;
         for (Tracker.Row row : timers.rows(System.currentTimeMillis())) {
@@ -495,8 +498,11 @@ public class Menu extends Screen {
         card(g, 0, 1, "\u2605 Frenzy Sound", Items.NETHER_STAR);
         toggle(g, 0, 1, "frenzySound", "true");
         button(g, 130, 148, 120, 16, "\u2725 Move Title", false, () -> minecraft.gui.setScreen(new MoveScreen(tracker, timers)));
-        soundRow(g, "wave", "Wave", 180);
-        soundRow(g, "frenzy", "Frenzy", 204);
+        card(g, 2, 1, "Beacon Warning", Items.BEACON);
+        toggle(g, 2, 1, "beaconWarning", "true");
+        soundRow(g, "wave", "Wave", 174);
+        soundRow(g, "frenzy", "Frenzy", 195);
+        soundRow(g, "beacon", "Beacon", 216);
     }
 
     private void soundRow(GuiGraphicsExtractor g, String kind, String label, int y) {
@@ -510,6 +516,15 @@ public class Menu extends Screen {
         g.centeredText(font, volume + "%", 190, y + 4, 0xFFFFFFFF);
         button(g, 214, y, 16, 16, "+", false, () -> tracker.set(kind + "Volume", String.valueOf(Math.min(100, volume + 10))));
         button(g, 250, y, 70, 16, "\u266b Test", false, () -> Alerts.play(tracker, kind));
+    }
+
+    /** Opens the colour tab on one capsule, as clicked on the panel. */
+    public Menu colorFor(String name) {
+        tab = 6;
+        String current = tracker.currentDungeon();
+        if (!current.isEmpty()) selected = current;
+        item = name;
+        return this;
     }
 
     private void general(GuiGraphicsExtractor g) {

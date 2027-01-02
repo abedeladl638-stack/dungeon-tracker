@@ -280,7 +280,10 @@ public class Tracker {
         String n = norm(item);
         String custom = data.getProperty("custom." + n);
         if (custom != null) return Integer.parseInt(custom);
-        if (n.startsWith("5-star")) return 0xFF5555;
+        if (n.startsWith("5-star")) return 0xAA0000;
+        if (n.contains("module bag")) return 0xFFFFFF;
+        if (n.startsWith("galaxy capsule")) return 0xAA00AA;
+        if (n.startsWith("evolution capsule")) return 0xAA0000;
         if (n.startsWith("6-star")) return 0xFF77DD;
         String seen = data.getProperty("color." + n);
         if (seen != null) return Integer.parseInt(seen);
@@ -345,15 +348,14 @@ public class Tracker {
             case "Sakura" -> "Module Bag";
             case "Ancient Sands", "Planet X" -> "Haunted Capsule";
             case "The Arctic" -> "Cyber Capsule";
+            case "Wild West" -> "Galaxy Capsule";
+            case "Pixel Grove" -> "Evolution Capsule";
             default -> "Secondary Capsule";
         };
         String label = specialName.isEmpty() ? fallback : title(specialName);
         int shade = color(label);
-        if (shade == 0xFFFFFF && !hasCustom(label)) {
+        if (shade == 0xFFFFFF && !hasCustom(label) && !norm(label).contains("module bag")) {
             shade = switch (dungeon) {
-                case "Sakura" -> 0xFF9EC4;
-                case "Wild West" -> 0xD9A05B;
-                case "Pixel Grove" -> 0x7CFC5A;
                 case "The Arctic" -> 0x00E5FF;
                 case "Candyland" -> 0xFF7AD9;
                 default -> 0xC77DFF;
