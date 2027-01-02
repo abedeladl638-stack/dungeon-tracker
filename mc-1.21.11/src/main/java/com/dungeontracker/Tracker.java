@@ -157,6 +157,31 @@ public class Tracker {
         return names;
     }
 
+    // Menu name, and the word expected in the server's start message.
+    private static final String[][] KNOWN = {
+        {"Sakura", "sakura"}, {"Wild West", "west"}, {"Planet X", "planet"},
+        {"Ancient Sands", "sand|ancient"}, {"Pixel Grove", "pixel|grove"},
+        {"The Arctic", "arctic"}, {"Candyland", "candy"}};
+
+    private static boolean matches(String recorded, String menuName) {
+        for (String[] d : KNOWN) {
+            if (d[0].equals(menuName)) {
+                return Pattern.compile(d[1], Pattern.CASE_INSENSITIVE).matcher(recorded).find();
+            }
+        }
+        return recorded.equals(menuName);
+    }
+
+    /** All known dungeons, plus any recorded one that matches none of them (such as a new release). */
+    public List<String> menuNames() {
+        List<String> names = new ArrayList<>();
+        for (String[] d : KNOWN) names.add(d[0]);
+        for (String recorded : dungeons()) {
+            if (names.stream().noneMatch(n -> matches(recorded, n))) names.add(recorded);
+        }
+        return names;
+    }
+
     /** Empty name = all dungeons. */
     public List<String> statsFor(String name) {
         List<String> lines = new ArrayList<>();
@@ -164,12 +189,16 @@ public class Tracker {
             lines.add("Completed: \u00a76" + totalRuns());
             return lines;
         }
-        long count = number("run." + name + ".count");
-        lines.add("Completed: \u00a76" + count);
-        if (count > 0) {
-            lines.add("Best time: \u00a7a" + time(number("run." + name + ".best")));
-            lines.add("Average: " + time(number("run." + name + ".total") / count));
+        long total = 0;
+        for (String recorded : dungeons()) {
+            long count = number("run." + recorded + ".count");
+            if (count == 0 || !matches(recorded, name)) continue;
+            total += count;
+            lines.add("\u00a7b" + recorded + ": \u00a76" + count);
+            lines.add("  Best: \u00a7a" + time(number("run." + recorded + ".best"))
+                    + "\u00a7f  Avg: " + time(number("run." + recorded + ".total") / count));
         }
+        lines.add(0, "Completed: \u00a76" + total);
         return lines;
     }
 
@@ -187,7 +216,7 @@ public class Tracker {
         for (String key : data.stringPropertyNames()) {
             if (!key.startsWith("drop.")) continue;
             String[] part = key.substring(5).split("\\|");
-            if (exact ? !part[0].equals(filter) : !part[0].toLowerCase().contains(filter)) continue;
+            if (exact ? !matches(part[0], filter) : !part[0].toLowerCase().contains(filter)) continue;
             totals.merge(part[1] + " (1 in " + part[2] + ")", number(key), Long::sum);
         }
         List<String> lines = new ArrayList<>();

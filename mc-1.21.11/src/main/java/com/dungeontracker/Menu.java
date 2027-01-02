@@ -101,7 +101,7 @@ public class Menu extends Screen {
     private void details(GuiGraphics g, int x, int y, boolean stats) {
         List<String> names = new ArrayList<>();
         names.add("");
-        names.addAll(tracker.dungeons());
+        names.addAll(tracker.menuNames());
         listScroll = Math.max(0, Math.min(listScroll, names.size() - 10));
         for (int i = listScroll; i < names.size() && i < listScroll + 10; i++) {
             String name = names.get(i);
