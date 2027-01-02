@@ -242,7 +242,7 @@ public class DungeonTrackerClient implements ClientModInitializer {
                         tracker.markFinal(boss);
                         ctx.getSource().sendFeedback(Component.literal("Final boss added: " + boss));
                         return 1;
-                    })))));
+                    }))));
         });
     }
 }
