@@ -218,10 +218,12 @@ public class Tracker {
         List<String> lines = new ArrayList<>();
         if (name.isEmpty()) {
             lines.add("Completed: \u00a76" + totalRuns());
+            lines.add("Credits earned: \u00a7b" + credits(totalRuns()));
             return lines;
         }
         long[] all = times(name);
         lines.add("Completed: \u00a76" + all[0]);
+        lines.add("Credits earned: \u00a7b" + credits(all[0]));
         if (all[0] > 0) {
             lines.add("Best: \u00a7a" + time(all[1]) + "\u00a7f  Last: \u00a7b" + (all[2] > 0 ? time(all[2]) : "-")
                     + "\u00a7f  Avg: " + time(all[3]));
@@ -259,6 +261,8 @@ public class Tracker {
     /** The colour the server uses for this item, with fixed fallbacks for capsules. */
     public int color(String item) {
         String n = norm(item);
+        String custom = data.getProperty("custom." + n);
+        if (custom != null) return Integer.parseInt(custom);
         if (n.startsWith("5-star")) return 0xFF5555;
         if (n.startsWith("6-star")) return 0xFF77DD;
         String seen = data.getProperty("color." + n);
@@ -328,7 +332,7 @@ public class Tracker {
         };
         String label = specialName.isEmpty() ? fallback : title(specialName);
         int shade = color(label);
-        if (shade == 0xFFFFFF) {
+        if (shade == 0xFFFFFF && !hasCustom(label)) {
             shade = switch (dungeon) {
                 case "Sakura" -> 0xFF9EC4;
                 case "Wild West" -> 0xD9A05B;
@@ -372,12 +376,38 @@ public class Tracker {
     public List<Row> since(String dungeon) {
         return List.of(
                 new Row("Since Credit Capsule: " + number("since.credit|" + dungeon), color("credit capsule")),
-                new Row("Since " + secondName(dungeon) + ": " + number("since.second|" + dungeon), 0xC77DFF));
+                new Row("Since " + secondName(dungeon) + ": " + number("since.second|" + dungeon), capsules(dungeon).get(3).color()));
     }
 
     private String secondName(String dungeon) {
         String row = capsules(dungeon).get(3).text();
         return row.substring(0, row.indexOf(':'));
+    }
+
+    public boolean hasCustom(String item) {
+        return data.containsKey("custom." + norm(item));
+    }
+
+    /** Your own colour for an item. A negative value goes back to the automatic one. */
+    public void setCustom(String item, int rgb) {
+        if (rgb < 0) data.remove("custom." + norm(item));
+        else data.setProperty("custom." + norm(item), String.valueOf(rgb));
+        save();
+    }
+
+    /** Capsules first, then every known drop of one dungeon (empty = all). */
+    public List<String> colorItems(String dungeon) {
+        java.util.Set<String> names = new java.util.LinkedHashSet<>();
+        names.add("5-Star Capsule");
+        names.add("6-Star Capsule");
+        names.add("Credit Capsule");
+        if (!dungeon.isEmpty()) names.add(secondName(dungeon));
+        for (String key : items(dungeon).keySet()) names.add(title(key.split("\\|")[0]));
+        return new ArrayList<>(names);
+    }
+
+    public String credits(long runs) {
+        return String.format(java.util.Locale.ROOT, "%.2f", runs * Integer.parseInt(setting("creditRate", "55")) / 100.0);
     }
 
     public List<Row> panel() {
@@ -391,6 +421,7 @@ public class Tracker {
         rows.add(new Row(dungeon, 0xFFAA00));
         long[] all = times(dungeon);
         if (setting("showDone", "true").equals("true")) rows.add(new Row("Completed: " + all[0], 0xFFFFFF));
+        if (setting("showCredits", "true").equals("true")) rows.add(new Row("Credits: " + credits(all[0]), 0x55FFFF));
         if (setting("showBest", "true").equals("true") && all[0] > 0) {
             rows.add(new Row("Best Time: " + time(all[1]), 0x55FF55));
             rows.add(new Row("Last Time: " + (all[2] > 0 ? time(all[2]) : "-"), 0x55FFFF));

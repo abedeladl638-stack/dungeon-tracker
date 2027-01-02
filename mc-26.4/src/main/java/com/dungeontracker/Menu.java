@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 public class Menu extends Screen {
-    private static final String[] TABS = {"General", "HUD", "Abilities", "Timers", "Statistics", "Drops"};
+    private static final String[] TABS = {"\u2699 Main", "\u2726 HUD", "\u26a1 Skill", "\u231b Time", "\u2605 Stats", "\u2756 Drops", "\u270e Color"};
     private static final int W = 380, H = 240;
     private static final int[] ACCENTS = {0x3FE0EE, 0x8FD8FF, 0xB45CFF, 0xFFB020, 0x35E08A, 0xFF7FAA};
     private static final String[] ACCENT_NAMES = {"Soul", "Ice", "Void", "Gold", "Emerald", "Sakura", "Rainbow"};
@@ -34,8 +34,9 @@ public class Menu extends Screen {
     private final Timers timers;
     private long tabOpened = System.currentTimeMillis();
     private final List<long[]> bursts = new ArrayList<>();
-    private final long[][] trail = new long[14][3];
-    private int trailAt = 0;
+    private static final int R = 52, CX = 214, CY = 112, BX = 290, BAR = 82;
+    private String item = "5-Star Capsule";
+    private int pending = -1, dragging = -1;
 
     public Menu(Tracker tracker, Timers timers) {
         super(Component.literal("Soul's Dungeon Tracker"));
@@ -93,8 +94,6 @@ public class Menu extends Screen {
     public void mouseMoved(double x, double y) {
         mx = (x - originX) / scale;
         my = (y - originY) / scale;
-        trail[trailAt] = new long[] {(long) mx, (long) my, System.currentTimeMillis()};
-        trailAt = (trailAt + 1) % trail.length;
     }
 
     @Override
@@ -112,6 +111,7 @@ public class Menu extends Screen {
         originX = (width - W * scale) / 2f;
         originY = (height - H * scale) / 2f;
 
+        g.fill(0, 0, width, height, 0xA0000000);
         g.pose().pushMatrix();
         g.pose().translate(originX, originY);
         g.pose().scale(scale, scale);
@@ -119,7 +119,7 @@ public class Menu extends Screen {
         int accent = accent();
         int alpha = number("menuOpacity", 90) * 255 / 100;
         if (alpha > 0) {
-            g.fillGradient(0, 0, W, H, (alpha << 24) | 0x181B2A, (alpha << 24) | 0x0C0D14);
+            g.fillGradient(0, 0, W, H, (alpha << 24) | 0x0A0B14, (alpha << 24) | 0x000000);
         }
         g.fill(0, 0, W, 2, accent);
         g.fill(0, H - 2, W, H, accent);
@@ -127,7 +127,7 @@ public class Menu extends Screen {
         int shine = (int) ((now / 6) % (W + 80)) - 80;
         g.fill(Math.max(0, shine), 0, Math.max(0, Math.min(W, shine + 80)), 2, 0xFFFFFFFF);
         soul(g, 10, 4, 2, now);
-        String heading = "SOUL'S DUNGEON TRACKER";
+        String heading = "\u2620 SOUL'S DUNGEON TRACKER \u2620";
         int letterX = 36;
         boolean moving = tracker.setting("animations", "true").equals("true");
         for (int i = 0; i < heading.length(); i++) {
@@ -142,7 +142,7 @@ public class Menu extends Screen {
         int slide = Math.round(ease("tab", 8 + tab * tabWidth));
         for (int i = 0; i < TABS.length; i++) {
             int x = 8 + i * tabWidth, n = i;
-            g.fill(x + 1, 28, x + tabWidth - 1, 46, over(x, 28, tabWidth, 18) ? 0xFF333850 : 0xFF242838);
+            g.fill(x + 1, 28, x + tabWidth - 1, 46, over(x, 28, tabWidth, 18) ? 0xFF1E2234 : 0xFF10121C);
             click(x, 28, tabWidth, 18, () -> {
                 tab = n;
                 tabOpened = System.currentTimeMillis();
@@ -164,6 +164,7 @@ public class Menu extends Screen {
         else if (tab == 1) hud(g);
         else if (tab == 2) abilities(g);
         else if (tab == 3) timerTab(g);
+        else if (tab == 6) colorsTab(g);
         else details(g, tab == 4);
         g.pose().popMatrix();
         if (moving) effects(g, now, accent);
@@ -200,8 +201,17 @@ public class Menu extends Screen {
     }
 
     private void scene(GuiGraphicsExtractor g, int theme, long now) {
+        for (int i = 0; i < 14; i++) { // drifting symbols, behind everything else
+            int y = H - (int) ((now / (35 + rand(i, 7, 40)) + rand(i, 8, H)) % (H + 20));
+            int x = rand(i, 9, W - 10) + (int) (Math.sin(now / 800.0 + i) * 8);
+            String[] glyphs = {"\u2620", "\u2726", "\u263d", "\u2605", "\u2756", "\u26a1"};
+            g.text(font, glyphs[(theme == 0 ? i % 3 : i) % glyphs.length], x, y, 0x50000000 | Hud.themeColor(tracker));
+        }
+        for (int row = 0; row < 70; row += 2) { // dark fog rising from the bottom
+            dot(g, 0, H - row, W, 2, ((70 - row) << 24) | ((Hud.themeColor(tracker) >> 2) & 0x3F3F3F));
+        }
         if (theme == 0) { // Soul: wisps with fading tails, rising
-            for (int i = 0; i < 26; i++) {
+            for (int i = 0; i < 44; i++) {
                 int y = H - (int) ((now / (18 + rand(i, 1, 30)) + rand(i, 2, H)) % (H + 30));
                 int x = rand(i, 3, W) + (int) (Math.sin(now / 600.0 + i) * 7);
                 for (int k = 3; k >= 0; k--) {
@@ -275,11 +285,11 @@ public class Menu extends Screen {
     }
 
     private void abilities(GuiGraphicsExtractor g) {
-        card(g, 0, 0, "Laser Timer", Items.END_ROD);
+        card(g, 0, 0, "\u26a1 Laser Timer", Items.END_ROD);
         toggle(g, 0, 0, "laser", "true");
-        card(g, 1, 0, "Tech Cooldowns", Items.BLAZE_ROD);
+        card(g, 1, 0, "\u2694 Tech Cooldowns", Items.BLAZE_ROD);
         toggle(g, 1, 0, "tech", "true");
-        card(g, 2, 0, "Ready Sound", Items.BELL);
+        card(g, 2, 0, "\u266b Ready Sound", Items.BELL);
         toggle(g, 2, 0, "readySound", "true");
         card(g, 0, 1, "Ability Text Size", Items.SPYGLASS);
         stepper(g, 0, 1, "abilitySize", 120, 10, 60, 250, "%");
@@ -290,20 +300,13 @@ public class Menu extends Screen {
         g.text(font, "Tech abilities appear after you first use them.", 14, 180, 0xFFD0D3DC);
     }
 
-    /** Breathing edges, a wisp trail behind the cursor and a burst where you click. */
+    /** Breathing edges and a burst where you click. */
     private void effects(GuiGraphicsExtractor g, long now, int accent) {
         int glow = (int) (50 + 40 * Math.sin(now / 500.0));
         for (int i = 0; i < 4; i++) {
             int color = (Math.max(0, glow - i * 22) << 24) | (accent & 0xFFFFFF);
             g.fill(i, 2, i + 1, H - 2, color);
             g.fill(W - i - 1, 2, W - i, H - 2, color);
-        }
-        for (long[] point : trail) {
-            long age = now - point[2];
-            if (age > 400) continue;
-            int size = (int) (4 - age / 100);
-            dot(g, (int) point[0] - size / 2, (int) point[1] - size / 2 + 6, size, size,
-                    ((int) (180 - age * 180 / 400) << 24) | (accent & 0xFFFFFF));
         }
         bursts.removeIf(b -> now - b[2] > 450);
         for (long[] b : bursts) {
@@ -319,9 +322,9 @@ public class Menu extends Screen {
     private void timerTab(GuiGraphicsExtractor g) {
         card(g, 0, 0, "Timer Box", Items.CLOCK);
         toggle(g, 0, 0, "timerBox", "true");
-        card(g, 1, 0, "Beacon Reset", Items.BEACON);
+        card(g, 1, 0, "\u2726 Beacon Reset", Items.BEACON);
         toggle(g, 1, 0, "showBeacon", "true");
-        card(g, 2, 0, "Dungeon Frenzy", Items.NETHER_STAR);
+        card(g, 2, 0, "\u2605 Dungeon Frenzy", Items.NETHER_STAR);
         toggle(g, 2, 0, "showFrenzy", "true");
         card(g, 0, 1, "Box Background", Items.PAINTING);
         toggle(g, 0, 1, "timerBackground", "true");
@@ -338,8 +341,143 @@ public class Menu extends Screen {
         }
     }
 
+    private static int hsb(float h, float s, float b) {
+        return java.awt.Color.HSBtoRGB(h, s, b) & 0xFFFFFF;
+    }
+
+    /** The colour being dragged, or the item's saved colour. */
+    private int picked() {
+        return pending >= 0 ? pending : tracker.color(item);
+    }
+
+    private void colorsTab(GuiGraphicsExtractor g) {
+        List<String> dungeons = tracker.menuNames();
+        dungeons.add("");
+        int at = Math.max(0, dungeons.indexOf(selected));
+        button(g, 8, 52, 14, 14, "<", false, () -> pickDungeon(dungeons.get((at + dungeons.size() - 1) % dungeons.size())));
+        button(g, 136, 52, 14, 14, ">", false, () -> pickDungeon(dungeons.get((at + 1) % dungeons.size())));
+        g.centeredText(font, fit(selected.isEmpty() ? "All dungeons" : selected, 108), 79, 55, 0xFFFFFFFF);
+        List<String> items = tracker.colorItems(selected);
+        if (!items.contains(item)) item = items.get(0);
+        scroll = Math.max(0, Math.min(scroll, items.size() - 11));
+        for (int i = scroll; i < items.size() && i < scroll + 11; i++) {
+            String name = items.get(i);
+            int y = 70 + (i - scroll) * 15;
+            g.fill(8, y, 150, y + 13, name.equals(item) ? 0xFF2A3048 : 0xC010121C);
+            g.fill(10, y + 3, 17, y + 10, 0xFF000000 | tracker.color(name));
+            g.text(font, fit(name, 126), 20, y + 3, 0xFF000000 | tracker.color(name));
+            click(8, y, 142, 13, () -> { item = name; pending = -1; });
+        }
+
+        int rgb = picked();
+        float[] hsv = java.awt.Color.RGBtoHSB(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255, null);
+        for (int dx = -R; dx < R; dx += 2) {
+            for (int dy = -R; dy < R; dy += 2) {
+                double far = Math.sqrt((dx + 1) * (dx + 1) + (dy + 1) * (dy + 1));
+                if (far > R) continue;
+                float hue = (float) (Math.atan2(dy + 1, dx + 1) / (Math.PI * 2));
+                g.fill(CX + dx, CY + dy, CX + dx + 2, CY + dy + 2, 0xFF000000 | hsb(hue, (float) (far / R), 1));
+            }
+        }
+        double angle = hsv[0] * Math.PI * 2;
+        int px = CX + (int) (Math.cos(angle) * hsv[1] * R), py = CY + (int) (Math.sin(angle) * hsv[1] * R);
+        g.fill(px - 3, py - 3, px + 4, py + 4, 0xFF000000);
+        g.fill(px - 2, py - 2, px + 3, py + 3, 0xFFFFFFFF);
+        g.fill(px - 1, py - 1, px + 2, py + 2, 0xFF000000 | rgb);
+
+        String[] labels = {"R", "G", "B", "Dark"};
+        for (int bar = 0; bar < 4; bar++) {
+            int y = 60 + bar * 24;
+            g.text(font, labels[bar], 276, y - 1, 0xFFFFFFFF);
+            for (int i = 0; i < BAR; i += 2) {
+                float t = i / (float) (BAR - 2);
+                int color = bar == 3 ? hsb(hsv[0], hsv[1], t) : (rgb & ~(255 << (16 - bar * 8))) | ((int) (t * 255) << (16 - bar * 8));
+                g.fill(BX + i, y + 8, BX + i + 2, y + 16, 0xFF000000 | color);
+            }
+            float value = bar == 3 ? hsv[2] : (rgb >> (16 - bar * 8) & 255) / 255f;
+            int knob = BX + (int) (value * (BAR - 2));
+            g.fill(knob - 1, y + 6, knob + 3, y + 18, 0xFFFFFFFF);
+        }
+
+        g.fill(160, 182, 372, 206, 0xFF000000 | rgb);
+        g.fill(162, 184, 370, 204, 0xF0080910);
+        g.centeredText(font, fit(item, 200), 266, 187, 0xFF000000 | rgb);
+        g.centeredText(font, String.format("#%06X", rgb), 266, 196, 0xFF9AA0AE);
+        button(g, 206, 212, 120, 16, "Auto colour", false, () -> { pending = -1; tracker.setCustom(item, -1); });
+    }
+
+    private void pickDungeon(String name) {
+        selected = name;
+        scroll = 0;
+        pending = -1;
+    }
+
+    /** Turns a mouse position on the wheel or a bar into a colour. */
+    private void drag() {
+        int rgb = picked();
+        float[] hsv = java.awt.Color.RGBtoHSB(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255, null);
+        if (dragging == 0) {
+            double dx = mx - CX, dy = my - CY;
+            float hue = (float) (Math.atan2(dy, dx) / (Math.PI * 2));
+            pending = hsb(hue, (float) Math.min(1, Math.sqrt(dx * dx + dy * dy) / R), hsv[2] < 0.15f ? 1 : hsv[2]);
+        } else if (dragging > 0) {
+            float t = (float) Math.max(0, Math.min(1, (mx - BX) / (BAR - 2)));
+            int bar = dragging - 1;
+            pending = bar == 3 ? hsb(hsv[0], hsv[1], t)
+                    : (rgb & ~(255 << (16 - bar * 8))) | ((int) (t * 255) << (16 - bar * 8));
+        }
+    }
+
+    private boolean startDrag() {
+        if (tab != 6) return false;
+        dragging = -1;
+        if (Math.hypot(mx - CX, my - CY) <= R) dragging = 0;
+        for (int bar = 0; bar < 4; bar++) {
+            if (over(BX - 3, 66 + bar * 24, BAR + 6, 14)) dragging = bar + 1;
+        }
+        if (dragging < 0) return false;
+        drag();
+        return true;
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        mouseMoved(event.x(), event.y());
+        if (dragging >= 0) {
+            drag();
+            return true;
+        }
+        return super.mouseDragged(new MouseButtonEvent(mx, my, event.buttonInfo()), dx / scale, dy / scale);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        mouseMoved(event.x(), event.y());
+        if (dragging >= 0) {
+            if (pending >= 0) tracker.setCustom(item, pending);
+            pending = -1;
+            dragging = -1;
+            return true;
+        }
+        return super.mouseReleased(new MouseButtonEvent(mx, my, event.buttonInfo()));
+    }
+
+    private static String symbol(String dungeon) {
+        return switch (dungeon) {
+            case "Sakura" -> "\u273f ";
+            case "Wild West" -> "\u2600 ";
+            case "Planet X" -> "\u2604 ";
+            case "Ancient Sands" -> "\u231b ";
+            case "Pixel Grove" -> "\u2663 ";
+            case "The Arctic" -> "\u2744 ";
+            case "Candyland" -> "\u2665 ";
+            case "" -> "\u2605 ";
+            default -> "\u2726 ";
+        };
+    }
+
     private void general(GuiGraphicsExtractor g) {
-        card(g, 0, 0, "Auto Command", Items.COMMAND_BLOCK);
+        card(g, 0, 0, "\u2699 Auto Command", Items.COMMAND_BLOCK);
         toggle(g, 0, 0, "auto", "false");
         card(g, 1, 0, "Delay (ticks)", Items.CLOCK);
         stepper(g, 1, 0, "delay", 40, 5, 0, 1200, "");
@@ -347,13 +485,17 @@ public class Menu extends Screen {
         stepper(g, 2, 0, "menuSize", 100, 10, 50, 100, "%");
         card(g, 0, 1, "Background", Items.GLASS);
         stepper(g, 0, 1, "menuOpacity", 90, 15, 0, 100, "%");
-        card(g, 1, 1, "Theme", Items.AMETHYST_SHARD);
+        card(g, 1, 1, "\u2726 Theme", Items.AMETHYST_SHARD);
         int a = number("theme", 0);
         button(g, 142, 148, 96, 16, ACCENT_NAMES[a], false,
                 () -> tracker.set("theme", String.valueOf((a + 1) % ACCENT_NAMES.length)));
         card(g, 2, 1, "Animations", Items.FIREWORK_ROCKET);
         toggle(g, 2, 1, "animations", "true");
         g.text(font, "Command after final boss (check server rules):", 14, 178, 0xFFD0D3DC);
+        int rate = number("creditRate", 55);
+        g.text(font, "\u2726 Credits per dungeon: " + tracker.credits(1), 14, 218, 0xFF55FFFF);
+        button(g, 200, 214, 16, 14, "-", false, () -> tracker.set("creditRate", String.valueOf(Math.max(0, rate - 5))));
+        button(g, 220, 214, 16, 14, "+", false, () -> tracker.set("creditRate", String.valueOf(rate + 5)));
     }
 
     private void hud(GuiGraphicsExtractor g) {
@@ -363,11 +505,11 @@ public class Menu extends Screen {
         toggle(g, 1, 0, "hudBackground", "true");
         card(g, 2, 0, "Panel Size", Items.SPYGLASS);
         stepper(g, 2, 0, "hudSize", 100, 10, 50, 200, "%");
-        card(g, 0, 1, "Completions", Items.BOOK);
+        card(g, 0, 1, "\u2714 Completions", Items.BOOK);
         toggle(g, 0, 1, "showDone", "true");
-        card(g, 1, 1, "Times", Items.CLOCK);
+        card(g, 1, 1, "\u231b Times", Items.CLOCK);
         toggle(g, 1, 1, "showBest", "true");
-        card(g, 2, 1, "Capsules", Items.CHEST);
+        card(g, 2, 1, "\u2756 Capsules", Items.CHEST);
         toggle(g, 2, 1, "showCapsules", "true");
         boolean since = tracker.setting("showSince", "true").equals("true");
         button(g, 34, 192, 150, 18, "Since Capsule: " + (since ? "ON" : "OFF"), since,
@@ -384,7 +526,7 @@ public class Menu extends Screen {
         for (int i = 0; i < names.size() && i < 11; i++) {
             String name = names.get(i);
             int y = 52 + i * 16;
-            button(g, 8, y, 96, 14, name.isEmpty() ? "All dungeons" : fit(name, 90), name.equals(selected), () -> {
+            button(g, 8, y, 96, 14, symbol(name) + (name.isEmpty() ? "All dungeons" : fit(name, 78)), name.equals(selected), () -> {
                 selected = name;
                 scroll = 0;
                 anim.put("list", 0f);
@@ -425,8 +567,8 @@ public class Menu extends Screen {
         String key = "card" + tab + column + row;
         float hover = ease(key, over(x, y, 120, 58) ? 1 : 0);
         int lift = Math.round(hover * 2);
-        g.fill(x, y - lift, x + 120, y + 58 - lift, mix(0xFF2E3345, accent(), hover));
-        g.fill(x + 1, y + 1 - lift, x + 119, y + 57 - lift, mix(0xD0222637, 0xF02C3249, hover));
+        g.fill(x, y - lift, x + 120, y + 58 - lift, mix(0xFF171A28, accent(), hover));
+        g.fill(x + 1, y + 1 - lift, x + 119, y + 57 - lift, mix(0xD00B0D16, 0xF0181C2C, hover));
         g.centeredText(font, title, x + 60, y + 6 - lift, 0xFFFFFFFF);
         g.item(new ItemStack(icon), x + 52, y + 18 - lift);
     }
@@ -451,7 +593,7 @@ public class Menu extends Screen {
 
     private void button(GuiGraphicsExtractor g, int x, int y, int w, int h, String label, boolean active, Runnable action) {
         float hover = ease("b" + x + "," + y, active || over(x, y, w, h) ? 1 : 0);
-        g.fill(x, y, x + w, y + h, mix(0xFF2E3345, mix(accent(), 0xFF000000, 0.3f), hover));
+        g.fill(x, y, x + w, y + h, mix(0xFF171A28, mix(accent(), 0xFF000000, 0.3f), hover));
         g.centeredText(font, label, x + w / 2, y + (h - 8) / 2, 0xFFFFFFFF);
         click(x, y, w, h, action);
     }
@@ -472,6 +614,7 @@ public class Menu extends Screen {
                 return true;
             }
         }
+        if (startDrag()) return true;
         return super.mouseClicked(new MouseButtonEvent(mx, my, event.buttonInfo()), doubleClick);
     }
 
