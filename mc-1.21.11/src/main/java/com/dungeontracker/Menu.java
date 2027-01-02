@@ -354,10 +354,13 @@ public class Menu extends Screen {
         }
         long moved = timers.offset() / 1000;
         g.drawString(font, "Beacon: " + (moved > 0 ? "+" : "") + moved + "s", 8, 209, 0xFF9AA0AE);
-        int y = 180;
+        boolean koth = tracker.setting("showKoth", "true").equals("true");
+        button(g, 280, 196, 92, 16, "KOTH: " + (koth ? "ON" : "OFF"), koth,
+                () -> tracker.set("showKoth", String.valueOf(!koth)));
+        int y = 171;
         for (Tracker.Row row : timers.rows(System.currentTimeMillis())) {
             g.drawCenteredString(font, row.text(), W / 2, y, 0xFF000000 | row.color());
-            y += 12;
+            y += 9;
         }
     }
 
