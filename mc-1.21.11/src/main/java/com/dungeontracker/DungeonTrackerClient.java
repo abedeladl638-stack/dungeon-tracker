@@ -161,8 +161,9 @@ public class DungeonTrackerClient implements ClientModInitializer {
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("dungeontracker", "hud"), (graphics, delta) -> {
             var font = Minecraft.getInstance().font;
+            if (Minecraft.getInstance().screen instanceof MoveScreen) return; // it draws the boxes itself
             if (tracker.setting("hud", "true").equals("true")) {
-                Hud.box(graphics, font, tracker, tracker.panel(), tracker.setting("corner", "0"),
+                Hud.box(graphics, font, tracker, tracker.panel(), "hud", tracker.setting("corner", "0"),
                         tracker.setting("hudSize", "100"), tracker.setting("hudBackground", "true").equals("true"));
             }
             if (tracker.setting("timerBox", "true").equals("true")) {
@@ -170,7 +171,7 @@ public class DungeonTrackerClient implements ClientModInitializer {
                 rows.add(new Tracker.Row("Server Timers", 0xFFFFFF));
                 rows.addAll(timers.rows(System.currentTimeMillis()));
                 if (rows.size() > 1) {
-                    Hud.box(graphics, font, tracker, rows, tracker.setting("timerCorner", "1"),
+                    Hud.box(graphics, font, tracker, rows, "timer", tracker.setting("timerCorner", "1"),
                             tracker.setting("timerSize", "100"), tracker.setting("timerBackground", "true").equals("true"));
                 }
             }
@@ -183,7 +184,6 @@ public class DungeonTrackerClient implements ClientModInitializer {
             for (int i = 0; i < 9; i++) carried.add(describe(player.getInventory().getItem(i)));
             carried.add(describe(player.getOffhandItem()));
             long now = System.currentTimeMillis();
-            var carried = new java.util.ArrayList<String>();
             var laser = abilities.rows(now, tracker.setting("laser", "true").equals("true"), false, "", carried);
             var tech = abilities.rows(now, false, tracker.setting("tech", "true").equals("true"), "", carried);
             var font = Minecraft.getInstance().font;
