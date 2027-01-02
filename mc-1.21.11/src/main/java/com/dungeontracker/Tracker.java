@@ -114,6 +114,8 @@ public class Tracker {
                     System.err.println("[DungeonTracker] Could not save path: " + e);
                 }
             }
+            data.setProperty("run." + current + ".last", String.valueOf(time));
+            data.setProperty("run." + current + ".lastAt", String.valueOf(now));
             save();
         }
         current = null;
@@ -135,7 +137,7 @@ public class Tracker {
 
     public List<String> summary() {
         List<String> lines = new ArrayList<>();
-        lines.add("\u00a76Dungeon Tracker");
+        lines.add("\u00a7bSoul's Dungeon Tracker");
         lines.add("Completed: \u00a76" + totalRuns());
         if (setting("hudDungeons", "true").equals("true")) {
             for (String name : dungeons()) {
@@ -162,7 +164,7 @@ public class Tracker {
     // Menu name, and the word expected in the server's start message.
     private static final String[][] KNOWN = {
         {"Sakura", "sakura"}, {"Wild West", "west"}, {"Planet X", "planet"},
-        {"Ancient Sands", "sand|ancient"}, {"Pixel Grove", "pixel|grove"},
+        {"Ancient Sands", "sand|ancient|sunscar"}, {"Pixel Grove", "pixel|grove"},
         {"The Arctic", "arctic"}, {"Candyland", "candy"}};
 
     private static boolean matches(String recorded, String menuName) {
@@ -184,6 +186,31 @@ public class Tracker {
         return names;
     }
 
+    /** Best, latest and average time across every difficulty of one dungeon. */
+    private long[] times(String dungeon) {
+        long count = 0, total = 0, best = 0, last = 0, lastAt = -1;
+        for (String recorded : dungeons()) {
+            if (!matches(recorded, dungeon)) continue;
+            long runs = number("run." + recorded + ".count");
+            if (runs == 0) continue;
+            count += runs;
+            total += number("run." + recorded + ".total");
+            long fastest = number("run." + recorded + ".best");
+            if (best == 0 || fastest < best) best = fastest;
+            long at = number("run." + recorded + ".lastAt");
+            if (number("run." + recorded + ".last") > 0 && at > lastAt) {
+                lastAt = at;
+                last = number("run." + recorded + ".last");
+            }
+        }
+        return new long[] {count, best, last, count == 0 ? 0 : total / count};
+    }
+
+    private static String difficulty(String recorded) {
+        java.util.regex.Matcher m = Pattern.compile("(?i)\\b(easy|medium|hard|nightmare|hardcore)\\b.*").matcher(recorded);
+        return m.find() ? title(m.group().toLowerCase()) : recorded;
+    }
+
     /** Empty name = all dungeons. */
     public List<String> statsFor(String name) {
         List<String> lines = new ArrayList<>();
@@ -191,18 +218,19 @@ public class Tracker {
             lines.add("Completed: \u00a76" + totalRuns());
             return lines;
         }
-        long total = 0;
+        long[] all = times(name);
+        lines.add("Completed: \u00a76" + all[0]);
+        if (all[0] > 0) {
+            lines.add("Best: \u00a7a" + time(all[1]) + "\u00a7f  Last: \u00a7b" + (all[2] > 0 ? time(all[2]) : "-")
+                    + "\u00a7f  Avg: " + time(all[3]));
+        }
         for (String recorded : dungeons()) {
             long count = number("run." + recorded + ".count");
-            if (count == 0 || !matches(recorded, name)) continue;
-            total += count;
-            lines.add("\u00a7b" + recorded + ": \u00a76" + count);
-            lines.add("  Best: \u00a7a" + time(number("run." + recorded + ".best"))
-                    + "\u00a7f  Avg: " + time(number("run." + recorded + ".total") / count));
+            if (count > 0 && matches(recorded, name)) lines.add("  " + difficulty(recorded) + ": \u00a76" + count);
         }
-        lines.add(0, "Completed: \u00a76" + total);
         return lines;
     }
+
 
     public record Row(String text, int color) {}
 
@@ -278,7 +306,7 @@ public class Tracker {
     /** The four tracked capsules for one dungeon. */
     public List<Row> capsules(String dungeon) {
         long five = 0, six = 0, credit = 0, special = 0;
-        String specialName = dungeon.equals("Sakura") ? "module bag" : "";
+        String specialName = "";
         for (java.util.Map.Entry<String, Long> e : items(dungeon).entrySet()) {
             String n = e.getKey().split("\\|")[0];
             long count = e.getValue();
@@ -290,32 +318,46 @@ public class Tracker {
                 specialName = n;
             }
         }
-        String label = specialName.isEmpty() ? "Special Capsule" : title(specialName);
+        String fallback = switch (dungeon) {
+            case "Sakura" -> "Module Bag";
+            case "Ancient Sands", "Planet X" -> "Haunted Capsule";
+            default -> "Secondary Capsule";
+        };
+        String label = specialName.isEmpty() ? fallback : title(specialName);
+        int shade = color(label);
+        if (shade == 0xFFFFFF) {
+            shade = switch (dungeon) {
+                case "Sakura" -> 0xFF9EC4;
+                case "Wild West" -> 0xD9A05B;
+                case "Pixel Grove" -> 0x7CFC5A;
+                case "The Arctic" -> 0x9FE8FF;
+                case "Candyland" -> 0xFF7AD9;
+                default -> 0xC77DFF;
+            };
+        }
         return List.of(
                 new Row("5-Star Capsule: " + five, color("5-star capsule")),
                 new Row("6-Star Capsule: " + six, color("6-star capsule")),
                 new Row("Credit Capsule: " + credit, color("credit capsule")),
-                new Row(label + ": " + special, specialName.isEmpty() ? 0xDD77FF : color(specialName)));
+                new Row(label + ": " + special, shade));
     }
 
     public List<Row> panel() {
         List<Row> rows = new ArrayList<>();
         String dungeon = currentDungeon();
         if (dungeon.isEmpty()) {
-            rows.add(new Row("Dungeon Tracker", 0xFFAA00));
+            rows.add(new Row("Soul's Dungeon Tracker", 0x5FF4FF));
             rows.add(new Row("Start a dungeon to begin", 0xFFFFFF));
             return rows;
         }
         rows.add(new Row(dungeon, 0xFFAA00));
-        long done = 0, best = 0;
-        for (String recorded : dungeons()) {
-            if (!matches(recorded, dungeon)) continue;
-            done += number("run." + recorded + ".count");
-            long time = number("run." + recorded + ".best");
-            if (time > 0 && (best == 0 || time < best)) best = time;
+        long[] all = times(dungeon);
+        if (setting("showDone", "true").equals("true")) rows.add(new Row("Completed: " + all[0], 0xFFFFFF));
+        if (setting("showBest", "true").equals("true") && all[0] > 0) {
+            rows.add(new Row("Best Time: " + time(all[1]), 0x55FF55));
+            rows.add(new Row("Last Time: " + (all[2] > 0 ? time(all[2]) : "-"), 0x55FFFF));
+            rows.add(new Row("Average: " + time(all[3]), 0xFFFF55));
         }
-        if (setting("showDone", "true").equals("true")) rows.add(new Row("Completed: " + done, 0xFFFFFF));
-        if (setting("showBest", "true").equals("true") && best > 0) rows.add(new Row("Best Time: " + time(best), 0x55FF55));
         if (setting("showCapsules", "true").equals("true")) rows.addAll(capsules(dungeon));
         return rows;
     }

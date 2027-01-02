@@ -24,10 +24,28 @@ import net.minecraft.resources.Identifier;
 
 public class DungeonTrackerClient implements ClientModInitializer {
     private boolean openMenu = false;
+    private final Abilities abilities = new Abilities();
     private int ticksLeft = -1;
 
     private static final int[] LEGACY = {0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xFFAA00,
             0xAAAAAA, 0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF};
+
+    /** The boss bar list is private, so find it by its type. */
+    private static void readBars(Abilities abilities, Object overlay) {
+        try {
+            for (java.lang.reflect.Field field : overlay.getClass().getDeclaredFields()) {
+                if (!java.util.Map.class.isAssignableFrom(field.getType())) continue;
+                field.setAccessible(true);
+                for (Object bar : ((java.util.Map<?, ?>) field.get(overlay)).values()) {
+                    if (bar instanceof net.minecraft.world.BossEvent event) {
+                        abilities.read(event.getName().getString(), System.currentTimeMillis());
+                    }
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            System.err.println("[DungeonTracker] Could not read boss bars: " + e);
+        }
+    }
 
     /** Walks a message and its parts, noting the colour of every character. */
     private static void collect(Component part, int inherited, StringBuilder plain, java.util.List<Integer> colors) {
@@ -110,6 +128,11 @@ public class DungeonTrackerClient implements ClientModInitializer {
             if (client.gui.screen() instanceof AbstractContainerScreen<?> container) {
                 readLoot(tracker, container);
             }
+            readBars(abilities, client.gui.hud.getBossOverlay());
+            if (abilities.newlyReady(System.currentTimeMillis()) && tracker.setting("readySound", "true").equals("true")
+                    && tracker.setting("tech", "true").equals("true")) {
+                client.player.playSound(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 0.7f, 1.4f);
+            }
             tracker.addPoint(client.player.getX(), client.player.getY(), client.player.getZ());
             if (ticksLeft < 0 || ticksLeft-- > 0) return;
             String command = tracker.setting("command", "");
@@ -142,7 +165,31 @@ public class DungeonTrackerClient implements ClientModInitializer {
             graphics.pose().popMatrix();
         });
 
-        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registry) -> dispatcher.register(
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("dungeontracker", "abilities"), (graphics) -> {
+            var rows = abilities.rows(System.currentTimeMillis(), tracker.setting("laser", "true").equals("true"),
+                    tracker.setting("tech", "true").equals("true"));
+            if (rows.isEmpty()) return;
+            var font = Minecraft.getInstance().font;
+            float s = Integer.parseInt(tracker.setting("abilitySize", "120")) / 100f;
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(graphics.guiWidth() / 2f,
+                    graphics.guiHeight() * Integer.parseInt(tracker.setting("abilityY", "62")) / 100f);
+            graphics.pose().scale(s, s);
+            int y = 0;
+            for (Tracker.Row row : rows) {
+                int half = font.width(row.text()) / 2;
+                graphics.fill(-half - 4, y - 2, half + 4, y + 10, 0x80101018);
+                graphics.text(font, row.text(), -half, y, 0xFF000000 | row.color());
+                y += 13;
+            }
+            graphics.pose().popMatrix();
+        });
+
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registry) -> {
+            dispatcher.register(ClientCommands.literal("dt")
+                .executes(ctx -> { openMenu = true; return 1; })
+                .then(ClientCommands.literal("gui").executes(ctx -> { openMenu = true; return 1; })));
+            dispatcher.register(
             ClientCommands.literal("dungeons")
                 .executes(ctx -> {
                     for (String line : tracker.summary()) ctx.getSource().sendFeedback(Component.literal(line));
@@ -196,5 +243,6 @@ public class DungeonTrackerClient implements ClientModInitializer {
                         ctx.getSource().sendFeedback(Component.literal("Final boss added: " + boss));
                         return 1;
                     })))));
+        });
     }
 }

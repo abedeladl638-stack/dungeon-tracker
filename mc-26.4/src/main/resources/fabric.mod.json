@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "dungeontracker",
   "version": "${version}",
-  "name": "Dungeon Tracker",
+  "name": "Soul's Dungeon Tracker",
   "description": "Counts dungeon boss kills from chat.",
   "environment": "client",
   "entrypoints": { "client": ["com.dungeontracker.DungeonTrackerClient"] },
