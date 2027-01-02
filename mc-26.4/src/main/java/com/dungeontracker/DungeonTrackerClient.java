@@ -31,7 +31,7 @@ public class DungeonTrackerClient implements ClientModInitializer {
             0xAAAAAA, 0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF};
 
     /** The boss bar list is private, so find it by its type. */
-    private static void readBars(Abilities abilities, Object overlay) {
+    private static void readBars(Abilities abilities, Timers timers, Object overlay) {
         try {
             for (java.lang.reflect.Field field : overlay.getClass().getDeclaredFields()) {
                 if (!java.util.Map.class.isAssignableFrom(field.getType())) continue;
@@ -39,6 +39,7 @@ public class DungeonTrackerClient implements ClientModInitializer {
                 for (Object bar : ((java.util.Map<?, ?>) field.get(overlay)).values()) {
                     if (bar instanceof net.minecraft.world.BossEvent event) {
                         abilities.read(event.getName().getString(), System.currentTimeMillis());
+                        timers.read(event.getName().getString(), System.currentTimeMillis());
                     }
                 }
             }
@@ -98,7 +99,10 @@ public class DungeonTrackerClient implements ClientModInitializer {
         KeyMapping menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.dungeontracker.menu", InputConstants.KEY_RSHIFT, KeyMapping.Category.MISC));
 
+        Timers timers = new Timers(tracker);
+
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            timers.read(message.getString(), System.currentTimeMillis());
             if (!overlay) {
                 String plain = message.getString().replaceAll("\u00a7.", "");
                 java.util.regex.Matcher drop = java.util.regex.Pattern.compile("DROP!.* has looted (.+?) \\(1 in ").matcher(plain);
@@ -123,16 +127,17 @@ public class DungeonTrackerClient implements ClientModInitializer {
             while (menuKey.consumeClick()) openMenu = true;
             if (openMenu) {
                 openMenu = false;
-                client.gui.setScreen(new Menu(tracker));
+                client.gui.setScreen(new Menu(tracker, timers));
             }
             if (client.gui.screen() instanceof AbstractContainerScreen<?> container) {
                 readLoot(tracker, container);
             }
-            readBars(abilities, client.gui.hud.getBossOverlay());
+            readBars(abilities, timers, client.gui.hud.getBossOverlay());
             if (abilities.newlyReady(System.currentTimeMillis()) && tracker.setting("readySound", "true").equals("true")
                     && tracker.setting("tech", "true").equals("true")) {
                 client.player.playSound(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 0.7f, 1.4f);
             }
+            timers.online(System.currentTimeMillis());
             tracker.addPoint(client.player.getX(), client.player.getY(), client.player.getZ());
             if (ticksLeft < 0 || ticksLeft-- > 0) return;
             String command = tracker.setting("command", "");
@@ -140,29 +145,20 @@ public class DungeonTrackerClient implements ClientModInitializer {
         });
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("dungeontracker", "hud"), (graphics) -> {
-            if (!tracker.setting("hud", "true").equals("true")) return;
             var font = Minecraft.getInstance().font;
-            var rows = tracker.panel();
-            int wide = 0;
-            for (Tracker.Row row : rows) wide = Math.max(wide, font.width(row.text()));
-            int w = wide + 10, h = rows.size() * 10 + 7;
-            float s = Integer.parseInt(tracker.setting("hudSize", "100")) / 100f;
-            int corner = Integer.parseInt(tracker.setting("corner", "0"));
-            float px = corner % 2 == 0 ? 4 : graphics.guiWidth() - w * s - 4;
-            float py = corner < 2 ? 4 : graphics.guiHeight() - h * s - 4;
-            graphics.pose().pushMatrix();
-            graphics.pose().translate(px, py);
-            graphics.pose().scale(s, s);
-            if (tracker.setting("hudBackground", "true").equals("true")) {
-                graphics.fill(0, 0, w, h, 0x90101018);
-                graphics.fill(0, 0, 2, h, 0xFFFFAA00);
+            if (tracker.setting("hud", "true").equals("true")) {
+                Hud.box(graphics, font, tracker, tracker.panel(), tracker.setting("corner", "0"),
+                        tracker.setting("hudSize", "100"), tracker.setting("hudBackground", "true").equals("true"));
             }
-            int y = 4;
-            for (Tracker.Row row : rows) {
-                graphics.text(font, row.text(), 5, y, 0xFF000000 | row.color());
-                y += 10;
+            if (tracker.setting("timerBox", "true").equals("true")) {
+                var rows = new java.util.ArrayList<Tracker.Row>();
+                rows.add(new Tracker.Row("Server Timers", 0xFFFFFF));
+                rows.addAll(timers.rows(System.currentTimeMillis()));
+                if (rows.size() > 1) {
+                    Hud.box(graphics, font, tracker, rows, tracker.setting("timerCorner", "1"),
+                            tracker.setting("timerSize", "100"), tracker.setting("timerBackground", "true").equals("true"));
+                }
             }
-            graphics.pose().popMatrix();
         });
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("dungeontracker", "abilities"), (graphics) -> {
@@ -170,6 +166,7 @@ public class DungeonTrackerClient implements ClientModInitializer {
                     tracker.setting("tech", "true").equals("true"));
             if (rows.isEmpty()) return;
             var font = Minecraft.getInstance().font;
+            boolean background = tracker.setting("abilityBackground", "true").equals("true");
             float s = Integer.parseInt(tracker.setting("abilitySize", "120")) / 100f;
             graphics.pose().pushMatrix();
             graphics.pose().translate(graphics.guiWidth() / 2f,
@@ -178,7 +175,7 @@ public class DungeonTrackerClient implements ClientModInitializer {
             int y = 0;
             for (Tracker.Row row : rows) {
                 int half = font.width(row.text()) / 2;
-                graphics.fill(-half - 4, y - 2, half + 4, y + 10, 0x80101018);
+                if (background) graphics.fill(-half - 4, y - 2, half + 4, y + 10, 0x80101018);
                 graphics.text(font, row.text(), -half, y, 0xFF000000 | row.color());
                 y += 13;
             }

@@ -1,0 +1,85 @@
+package com.dungeontracker;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Beacon mine resets (every 45 minutes) and Dungeon Frenzy (every 30 to 70 minutes). */
+public class Timers {
+    private static final long MIN = 60_000, BEACON = 45 * MIN;
+    private static final Pattern RESET = Pattern.compile("^\\W*BEACON MINES\\W+All beacon mines have reset", Pattern.CASE_INSENSITIVE);
+    private static final Pattern COUNTDOWN = Pattern.compile("^\\W*Beacons? reset in\\s+(?:(\\d+)m)?\\s*(?:(\\d+)s)?", Pattern.CASE_INSENSITIVE);
+    private static final Pattern FRENZY = Pattern.compile("^\\W*(?:A |THE )?DUNGEON FRENZY\\b(?!.*\\b(end|ended|over|in \\d)).*", Pattern.CASE_INSENSITIVE);
+    private final Tracker tracker;
+    private long seenOnline = 0;
+
+    public Timers(Tracker tracker) {
+        this.tracker = tracker;
+    }
+
+    private long get(String key) {
+        return Long.parseLong(tracker.setting(key, "0"));
+    }
+
+    public void read(String raw, long now) {
+        String line = raw.replaceAll("\u00a7.", "").trim();
+        if (line.contains("\u00bb")) return; // a player talking
+        if (RESET.matcher(line).find()) {
+            tracker.set("beaconNext", String.valueOf(now + BEACON));
+            return;
+        }
+        Matcher m = COUNTDOWN.matcher(line);
+        if (m.find() && (m.group(1) != null || m.group(2) != null)) {
+            long left = (m.group(1) == null ? 0 : Long.parseLong(m.group(1))) * MIN
+                    + (m.group(2) == null ? 0 : Long.parseLong(m.group(2))) * 1000;
+            if (Math.abs(get("beaconNext") - now - left) > 2000) tracker.set("beaconNext", String.valueOf(now + left));
+            return;
+        }
+        if (FRENZY.matcher(line).matches() && now - get("frenzyAt") > 5 * MIN) {
+            tracker.set("frenzyAt", String.valueOf(now));
+        }
+    }
+
+    /** Call while connected. After time away, a frenzy may have been missed, so forget the old one. */
+    public void online(long now) {
+        if (now - seenOnline < 20_000) return;
+        long last = Math.max(seenOnline, get("lastOnline"));
+        if (now - last > 90_000 && now - get("frenzyAt") >= 30 * MIN && get("frenzyAt") > 0) {
+            tracker.set("frenzyAt", "0");
+        }
+        seenOnline = now;
+        tracker.set("lastOnline", String.valueOf(now));
+    }
+
+    private static String span(long ms) {
+        long s = ms / 1000;
+        return s >= 3600 ? s / 3600 + "h " + s % 3600 / 60 + "m" : s / 60 + "m " + s % 60 + "s";
+    }
+
+    public List<Tracker.Row> rows(long now) {
+        List<Tracker.Row> rows = new ArrayList<>();
+        if (tracker.setting("showBeacon", "true").equals("true")) {
+            long next = get("beaconNext");
+            if (next == 0) {
+                rows.add(new Tracker.Row("Beacons: waiting for reset", 0x9AA0AE));
+            } else {
+                long left = Math.floorMod(next - now, BEACON); // exact cycle, so it rolls over by itself
+                rows.add(new Tracker.Row("Beacons: " + span(left), left < MIN ? 0xFF5555 : 0x55FFFF));
+            }
+        }
+        if (tracker.setting("showFrenzy", "true").equals("true")) {
+            long at = get("frenzyAt");
+            if (at == 0) {
+                rows.add(new Tracker.Row("Frenzy: waiting till next one", 0xFFAA00));
+            } else {
+                long since = now - at;
+                rows.add(new Tracker.Row("Last Frenzy: " + span(since) + " ago", 0xFFAA00));
+                String next = since < 30 * MIN ? "in " + (30 * MIN - since + MIN - 1) / MIN + "-" + (70 * MIN - since) / MIN + "m"
+                        : since < 70 * MIN ? "any moment" : "unknown";
+                rows.add(new Tracker.Row("Next Frenzy: " + next, since >= 30 * MIN && since < 70 * MIN ? 0x55FF55 : 0xFFFFFF));
+            }
+        }
+        return rows;
+    }
+}

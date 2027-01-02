@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 public class Menu extends Screen {
-    private static final String[] TABS = {"General", "HUD", "Abilities", "Statistics", "Drops"};
+    private static final String[] TABS = {"General", "HUD", "Abilities", "Timers", "Statistics", "Drops"};
     private static final int W = 380, H = 240;
     private static final int[] ACCENTS = {0x3FE0EE, 0x8FD8FF, 0xB45CFF, 0xFFB020, 0x35E08A, 0xFF7FAA};
     private static final String[] ACCENT_NAMES = {"Soul", "Ice", "Void", "Gold", "Emerald", "Sakura", "Rainbow"};
@@ -31,10 +31,16 @@ public class Menu extends Screen {
     private double mx = -1, my = -1;
     private long lastFrame = System.currentTimeMillis();
     private EditBox command;
+    private final Timers timers;
+    private long tabOpened = System.currentTimeMillis();
+    private final List<long[]> bursts = new ArrayList<>();
+    private final long[][] trail = new long[14][3];
+    private int trailAt = 0;
 
-    public Menu(Tracker tracker) {
+    public Menu(Tracker tracker, Timers timers) {
         super(Component.literal("Soul's Dungeon Tracker"));
         this.tracker = tracker;
+        this.timers = timers;
         String current = tracker.currentDungeon();
         this.selected = current.isEmpty() ? "Sakura" : current;
     }
@@ -87,6 +93,8 @@ public class Menu extends Screen {
     public void mouseMoved(double x, double y) {
         mx = (x - originX) / scale;
         my = (y - originY) / scale;
+        trail[trailAt] = new long[] {(long) mx, (long) my, System.currentTimeMillis()};
+        trailAt = (trailAt + 1) % trail.length;
     }
 
     @Override
@@ -119,7 +127,15 @@ public class Menu extends Screen {
         int shine = (int) ((now / 6) % (W + 80)) - 80;
         g.fill(Math.max(0, shine), 0, Math.max(0, Math.min(W, shine + 80)), 2, 0xFFFFFFFF);
         soul(g, 10, 4, 2, now);
-        g.text(font, "\u00a7lSOUL'S DUNGEON TRACKER", 36, 10, accent);
+        String heading = "SOUL'S DUNGEON TRACKER";
+        int letterX = 36;
+        boolean moving = tracker.setting("animations", "true").equals("true");
+        for (int i = 0; i < heading.length(); i++) {
+            String letter = "\u00a7l" + heading.charAt(i);
+            float glow = moving ? (float) Math.max(0, Math.sin(now / 220.0 - i * 0.45)) : 0;
+            g.text(font, letter, letterX, 10 - Math.round(glow * 3), mix(accent, 0xFFFFFFFF, glow));
+            letterX += font.width(letter);
+        }
         button(g, W - 24, 6, 18, 16, "X", false, this::onClose);
 
         int tabWidth = (W - 16) / TABS.length;
@@ -129,6 +145,7 @@ public class Menu extends Screen {
             g.fill(x + 1, 28, x + tabWidth - 1, 46, over(x, 28, tabWidth, 18) ? 0xFF333850 : 0xFF242838);
             click(x, 28, tabWidth, 18, () -> {
                 tab = n;
+                tabOpened = System.currentTimeMillis();
                 scroll = 0;
                 rebuildWidgets();
             });
@@ -139,10 +156,17 @@ public class Menu extends Screen {
             g.centeredText(font, TABS[i], 8 + i * tabWidth + tabWidth / 2, 33, 0xFFFFFFFF);
         }
 
+        float in = moving ? Math.min(1f, (now - tabOpened) / 280f) : 1;
+        float drop = (1 - in) * (1 - in) * (1 - in);
+        g.pose().pushMatrix();
+        g.pose().translate(0, drop * 36);
         if (tab == 0) general(g);
         else if (tab == 1) hud(g);
         else if (tab == 2) abilities(g);
-        else details(g, tab == 3);
+        else if (tab == 3) timerTab(g);
+        else details(g, tab == 4);
+        g.pose().popMatrix();
+        if (moving) effects(g, now, accent);
         super.extractRenderState(g);
         g.pose().popMatrix();
     }
@@ -261,7 +285,57 @@ public class Menu extends Screen {
         stepper(g, 0, 1, "abilitySize", 120, 10, 60, 250, "%");
         card(g, 1, 1, "Ability Height", Items.LADDER);
         stepper(g, 1, 1, "abilityY", 62, 2, 20, 80, "%");
+        card(g, 2, 1, "Text Background", Items.PAINTING);
+        toggle(g, 2, 1, "abilityBackground", "true");
         g.text(font, "Tech abilities appear after you first use them.", 14, 180, 0xFFD0D3DC);
+    }
+
+    /** Breathing edges, a wisp trail behind the cursor and a burst where you click. */
+    private void effects(GuiGraphicsExtractor g, long now, int accent) {
+        int glow = (int) (50 + 40 * Math.sin(now / 500.0));
+        for (int i = 0; i < 4; i++) {
+            int color = (Math.max(0, glow - i * 22) << 24) | (accent & 0xFFFFFF);
+            g.fill(i, 2, i + 1, H - 2, color);
+            g.fill(W - i - 1, 2, W - i, H - 2, color);
+        }
+        for (long[] point : trail) {
+            long age = now - point[2];
+            if (age > 400) continue;
+            int size = (int) (4 - age / 100);
+            dot(g, (int) point[0] - size / 2, (int) point[1] - size / 2 + 6, size, size,
+                    ((int) (180 - age * 180 / 400) << 24) | (accent & 0xFFFFFF));
+        }
+        bursts.removeIf(b -> now - b[2] > 450);
+        for (long[] b : bursts) {
+            float age = (now - b[2]) / 450f;
+            for (int i = 0; i < 12; i++) {
+                double angle = i * Math.PI / 6;
+                dot(g, (int) (b[0] + Math.cos(angle) * age * 26), (int) (b[1] + Math.sin(angle) * age * 26), 2, 2,
+                        ((int) (255 * (1 - age)) << 24) | (accent & 0xFFFFFF));
+            }
+        }
+    }
+
+    private void timerTab(GuiGraphicsExtractor g) {
+        card(g, 0, 0, "Timer Box", Items.CLOCK);
+        toggle(g, 0, 0, "timerBox", "true");
+        card(g, 1, 0, "Beacon Reset", Items.BEACON);
+        toggle(g, 1, 0, "showBeacon", "true");
+        card(g, 2, 0, "Dungeon Frenzy", Items.NETHER_STAR);
+        toggle(g, 2, 0, "showFrenzy", "true");
+        card(g, 0, 1, "Box Background", Items.PAINTING);
+        toggle(g, 0, 1, "timerBackground", "true");
+        card(g, 1, 1, "Box Size", Items.SPYGLASS);
+        stepper(g, 1, 1, "timerSize", 100, 10, 50, 200, "%");
+        card(g, 2, 1, "Box Position", Items.COMPASS);
+        String[] corners = {"Top Left", "Top Right", "Bottom Left", "Bottom Right"};
+        int c = number("timerCorner", 1);
+        button(g, 260, 148, 96, 16, corners[c], false, () -> tracker.set("timerCorner", String.valueOf((c + 1) % 4)));
+        int y = 180;
+        for (Tracker.Row row : timers.rows(System.currentTimeMillis())) {
+            g.centeredText(font, row.text(), W / 2, y, 0xFF000000 | row.color());
+            y += 12;
+        }
     }
 
     private void general(GuiGraphicsExtractor g) {
@@ -295,9 +369,12 @@ public class Menu extends Screen {
         toggle(g, 1, 1, "showBest", "true");
         card(g, 2, 1, "Capsules", Items.CHEST);
         toggle(g, 2, 1, "showCapsules", "true");
+        boolean since = tracker.setting("showSince", "true").equals("true");
+        button(g, 34, 192, 150, 18, "Since Capsule: " + (since ? "ON" : "OFF"), since,
+                () -> tracker.set("showSince", String.valueOf(!since)));
         String[] corners = {"Top Left", "Top Right", "Bottom Left", "Bottom Right"};
         int c = number("corner", 0);
-        button(g, 130, 192, 120, 18, "Position: " + corners[c], false,
+        button(g, 196, 192, 150, 18, "Position: " + corners[c], false,
                 () -> tracker.set("corner", String.valueOf((c + 1) % 4)));
     }
 
@@ -318,7 +395,10 @@ public class Menu extends Screen {
         List<Tracker.Row> rows = new ArrayList<>();
         if (stats) {
             for (String line : tracker.statsFor(selected)) rows.add(new Tracker.Row(line, 0xFFFFFF));
-            if (!selected.isEmpty()) rows.addAll(tracker.capsules(selected));
+            if (!selected.isEmpty()) {
+                rows.addAll(tracker.capsules(selected));
+                rows.addAll(tracker.since(selected));
+            }
         } else {
             rows.addAll(tracker.dropRows(selected));
         }
@@ -387,6 +467,7 @@ public class Menu extends Screen {
         for (int i = 0; i < areas.size(); i++) {
             int[] a = areas.get(i);
             if (over(a[0], a[1], a[2], a[3])) {
+                bursts.add(new long[] {(long) mx, (long) my, System.currentTimeMillis()});
                 actions.get(i).run();
                 return true;
             }

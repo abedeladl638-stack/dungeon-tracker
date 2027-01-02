@@ -64,6 +64,7 @@ public class Tracker {
         if (drop.matches() && drop.group(1).equalsIgnoreCase(player) && lastDungeon != null) {
             String key = "drop." + lastDungeon + "|" + drop.group(2) + "|" + drop.group(3);
             data.setProperty(key, String.valueOf(number(key) + 1));
+            countDrop(lastDungeon, drop.group(2));
             save();
         }
         Matcher m = SLAIN.matcher(line);
@@ -116,6 +117,7 @@ public class Tracker {
             }
             data.setProperty("run." + current + ".last", String.valueOf(time));
             data.setProperty("run." + current + ".lastAt", String.valueOf(now));
+            countRun(current);
             save();
         }
         current = null;
@@ -321,6 +323,7 @@ public class Tracker {
         String fallback = switch (dungeon) {
             case "Sakura" -> "Module Bag";
             case "Ancient Sands", "Planet X" -> "Haunted Capsule";
+            case "The Arctic" -> "Cyber Capsule";
             default -> "Secondary Capsule";
         };
         String label = specialName.isEmpty() ? fallback : title(specialName);
@@ -330,7 +333,7 @@ public class Tracker {
                 case "Sakura" -> 0xFF9EC4;
                 case "Wild West" -> 0xD9A05B;
                 case "Pixel Grove" -> 0x7CFC5A;
-                case "The Arctic" -> 0x9FE8FF;
+                case "The Arctic" -> 0x00E5FF;
                 case "Candyland" -> 0xFF7AD9;
                 default -> 0xC77DFF;
             };
@@ -340,6 +343,41 @@ public class Tracker {
                 new Row("6-Star Capsule: " + six, color("6-star capsule")),
                 new Row("Credit Capsule: " + credit, color("credit capsule")),
                 new Row(label + ": " + special, shade));
+    }
+
+    private static String menuOf(String recorded) {
+        for (String[] d : KNOWN) {
+            if (matches(recorded, d[0])) return d[0];
+        }
+        return recorded;
+    }
+
+    private void countDrop(String recorded, String item) {
+        String n = norm(item);
+        String menu = menuOf(recorded);
+        if (n.startsWith("credit capsule")) data.setProperty("since.credit|" + menu, "0");
+        else if (n.contains("module bag") || (n.endsWith("capsule") && !n.matches("\\d-star.*"))) {
+            data.setProperty("since.second|" + menu, "0");
+        }
+    }
+
+    private void countRun(String recorded) {
+        for (String kind : new String[] {"since.credit|", "since.second|"}) {
+            String key = kind + menuOf(recorded);
+            data.setProperty(key, String.valueOf(number(key) + 1));
+        }
+    }
+
+    /** Dungeons finished since the last credit and secondary capsule. */
+    public List<Row> since(String dungeon) {
+        return List.of(
+                new Row("Since Credit Capsule: " + number("since.credit|" + dungeon), color("credit capsule")),
+                new Row("Since " + secondName(dungeon) + ": " + number("since.second|" + dungeon), 0xC77DFF));
+    }
+
+    private String secondName(String dungeon) {
+        String row = capsules(dungeon).get(3).text();
+        return row.substring(0, row.indexOf(':'));
     }
 
     public List<Row> panel() {
@@ -358,7 +396,10 @@ public class Tracker {
             rows.add(new Row("Last Time: " + (all[2] > 0 ? time(all[2]) : "-"), 0x55FFFF));
             rows.add(new Row("Average: " + time(all[3]), 0xFFFF55));
         }
-        if (setting("showCapsules", "true").equals("true")) rows.addAll(capsules(dungeon));
+        if (setting("showCapsules", "true").equals("true")) {
+            rows.addAll(capsules(dungeon));
+            if (setting("showSince", "true").equals("true")) rows.addAll(since(dungeon));
+        }
         return rows;
     }
 
