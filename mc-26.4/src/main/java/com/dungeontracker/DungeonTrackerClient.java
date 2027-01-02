@@ -45,7 +45,7 @@ public class DungeonTrackerClient implements ClientModInitializer {
             while (menuKey.consumeClick()) openMenu = true;
             if (openMenu) {
                 openMenu = false;
-                client.setScreen(new Menu(tracker));
+                client.gui.setScreen(new Menu(tracker));
             }
             tracker.addPoint(client.player.getX(), client.player.getY(), client.player.getZ());
             if (ticksLeft < 0 || ticksLeft-- > 0) return;

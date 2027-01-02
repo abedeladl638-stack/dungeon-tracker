@@ -44,7 +44,7 @@ public class Menu extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
         areas.clear();
         actions.clear();
         int x = left(), y = top();
@@ -71,7 +71,7 @@ public class Menu extends Screen {
         if (tab == 0) general(g, x, y);
         else if (tab == 1) hud(g, x, y);
         else details(g, x, y, tab == 2);
-        super.extractRenderState(g, mouseX, mouseY, delta);
+        super.extractRenderState(g);
     }
 
     private void general(GuiGraphicsExtractor g, int x, int y) {
