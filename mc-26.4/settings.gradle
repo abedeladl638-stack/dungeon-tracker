@@ -9,5 +9,5 @@ pluginManagement {
 }
 
 // Should match your modid
-rootProject.name = 'modid'
-rootProject.name = 'dungeontracker-mc-26.4'
+rootProject.name = 'Souls-Dungeon-Tracker-26.4'
+rootProject.name = 'Souls-Dungeon-Tracker-26.4'
