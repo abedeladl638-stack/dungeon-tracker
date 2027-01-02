@@ -29,23 +29,28 @@ public class DungeonTrackerClient implements ClientModInitializer {
     private static final int[] LEGACY = {0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xFFAA00,
             0xAAAAAA, 0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF};
 
+    /** Walks a message and its parts, noting the colour of every character. */
+    private static void collect(Component part, int inherited, StringBuilder plain, java.util.List<Integer> colors) {
+        int own = part.getStyle().getColor() == null ? inherited : part.getStyle().getColor().getValue();
+        int color = own;
+        String text = part.plainCopy().getString();
+        for (int i = 0; i < text.length(); i++) {
+            if (text.charAt(i) == '\u00a7' && i + 1 < text.length()) {
+                int code = "0123456789abcdef".indexOf(Character.toLowerCase(text.charAt(++i)));
+                if (code >= 0) color = LEGACY[code];
+                continue;
+            }
+            plain.append(text.charAt(i));
+            colors.add(color);
+        }
+        for (Component child : part.getSiblings()) collect(child, own, plain, colors);
+    }
+
     /** The colour the server gave to this word inside a message, or -1. */
     private static int colorOf(Component message, String word) {
         StringBuilder plain = new StringBuilder();
         java.util.List<Integer> colors = new java.util.ArrayList<>();
-        for (Component part : message.toFlatList()) {
-            int color = part.getStyle().getColor() == null ? -1 : part.getStyle().getColor().getValue();
-            String text = part.getString();
-            for (int i = 0; i < text.length(); i++) {
-                if (text.charAt(i) == '\u00a7' && i + 1 < text.length()) {
-                    int code = "0123456789abcdef".indexOf(Character.toLowerCase(text.charAt(++i)));
-                    if (code >= 0) color = LEGACY[code];
-                    continue;
-                }
-                plain.append(text.charAt(i));
-                colors.add(color);
-            }
-        }
+        collect(message, -1, plain, colors);
         int at = plain.indexOf(word);
         return at < 0 ? -1 : colors.get(at);
     }
