@@ -55,6 +55,8 @@ public class Tracker {
             String difficulty = start.group(2).replaceAll("[^A-Za-z ]", "").trim().replaceAll(" +", " ");
             current = start.group(1).trim() + " " + difficulty;
             lastDungeon = current;
+            data.setProperty("current", current);
+            save();
             startedAt = now;
             points.clear();
         }
@@ -202,6 +204,122 @@ public class Tracker {
         return lines;
     }
 
+    public record Row(String text, int color) {}
+
+    private static String norm(String item) {
+        return item.replaceAll("[^A-Za-z0-9() -]", "").replaceAll(" +", " ").trim().toLowerCase();
+    }
+
+    private static String title(String name) {
+        StringBuilder out = new StringBuilder(name);
+        for (int i = 0; i < out.length(); i++) {
+            if (i == 0 || out.charAt(i - 1) == ' ') out.setCharAt(i, Character.toUpperCase(out.charAt(i)));
+        }
+        return out.toString();
+    }
+
+    public void setColor(String item, int rgb) {
+        String key = "color." + norm(item);
+        if (!String.valueOf(rgb).equals(data.getProperty(key))) {
+            data.setProperty(key, String.valueOf(rgb));
+            save();
+        }
+    }
+
+    /** The colour the server uses for this item, with fixed fallbacks for capsules. */
+    public int color(String item) {
+        String n = norm(item);
+        if (n.startsWith("5-star")) return 0xFF5555;
+        if (n.startsWith("6-star")) return 0xFF77DD;
+        String seen = data.getProperty("color." + n);
+        if (seen != null) return Integer.parseInt(seen);
+        if (n.startsWith("credit")) return 0x55FFFF;
+        return 0xFFFFFF;
+    }
+
+    /** Menu name of the dungeon you last started, or empty. */
+    public String currentDungeon() {
+        String recorded = data.getProperty("current", "");
+        if (recorded.isEmpty()) return "";
+        for (String[] d : KNOWN) {
+            if (matches(recorded, d[0])) return d[0];
+        }
+        return recorded;
+    }
+
+    /** Item name plus chance, mapped to how many you got. Includes listed items with 0. */
+    private java.util.Map<String, Long> items(String dungeon) {
+        java.util.Map<String, Long> out = new java.util.TreeMap<>();
+        for (String key : data.stringPropertyNames()) {
+            boolean drop = key.startsWith("drop.");
+            if (!drop && !key.startsWith("loot.")) continue;
+            String[] part = key.substring(5).split("\\|", 3);
+            if (!dungeon.isEmpty() && !matches(part[0], dungeon)) continue;
+            String item = drop ? part[1] : part[2];
+            String chance = (drop ? part[2] : data.getProperty(key)).replace(",", "");
+            out.merge(norm(item) + "|" + chance, drop ? number(key) : 0L, Long::sum);
+        }
+        return out;
+    }
+
+    public List<Row> dropRows(String dungeon) {
+        List<Row> got = new ArrayList<>();
+        List<Row> missing = new ArrayList<>();
+        items(dungeon).forEach((key, count) -> {
+            String[] part = key.split("\\|");
+            Row row = new Row(title(part[0]) + " (1 in " + part[1] + ")  x" + count, color(part[0]));
+            (count > 0 ? got : missing).add(row);
+        });
+        got.addAll(missing);
+        if (got.isEmpty()) got.add(new Row("Nothing yet. Open this dungeon's drops menu.", 0x9AA0AE));
+        return got;
+    }
+
+    /** The four tracked capsules for one dungeon. */
+    public List<Row> capsules(String dungeon) {
+        long five = 0, six = 0, credit = 0, special = 0;
+        String specialName = dungeon.equals("Sakura") ? "module bag" : "";
+        for (java.util.Map.Entry<String, Long> e : items(dungeon).entrySet()) {
+            String n = e.getKey().split("\\|")[0];
+            long count = e.getValue();
+            if (n.startsWith("5-star capsule")) five += count;
+            else if (n.startsWith("6-star capsule")) six += count;
+            else if (n.startsWith("credit capsule")) credit += count;
+            else if (n.contains("module bag") || (n.endsWith("capsule") && !n.matches("\\d-star.*"))) {
+                special += count;
+                specialName = n;
+            }
+        }
+        String label = specialName.isEmpty() ? "Special Capsule" : title(specialName);
+        return List.of(
+                new Row("5-Star Capsule: " + five, color("5-star capsule")),
+                new Row("6-Star Capsule: " + six, color("6-star capsule")),
+                new Row("Credit Capsule: " + credit, color("credit capsule")),
+                new Row(label + ": " + special, specialName.isEmpty() ? 0xDD77FF : color(specialName)));
+    }
+
+    public List<Row> panel() {
+        List<Row> rows = new ArrayList<>();
+        String dungeon = currentDungeon();
+        if (dungeon.isEmpty()) {
+            rows.add(new Row("Dungeon Tracker", 0xFFAA00));
+            rows.add(new Row("Start a dungeon to begin", 0xFFFFFF));
+            return rows;
+        }
+        rows.add(new Row(dungeon, 0xFFAA00));
+        long done = 0, best = 0;
+        for (String recorded : dungeons()) {
+            if (!matches(recorded, dungeon)) continue;
+            done += number("run." + recorded + ".count");
+            long time = number("run." + recorded + ".best");
+            if (time > 0 && (best == 0 || time < best)) best = time;
+        }
+        if (setting("showDone", "true").equals("true")) rows.add(new Row("Completed: " + done, 0xFFFFFF));
+        if (setting("showBest", "true").equals("true") && best > 0) rows.add(new Row("Best Time: " + time(best), 0x55FF55));
+        if (setting("showCapsules", "true").equals("true")) rows.addAll(capsules(dungeon));
+        return rows;
+    }
+
     private static final Pattern LOOT_TITLE = Pattern.compile("^\\s*(.+?) Drops\\s*[\u2014\u2013-]\\s*(.+?)\\s*$");
     private static final Pattern CHANCE = Pattern.compile("Drop chance:\\s*1 in ([\\d,.]+)");
 
@@ -226,24 +344,6 @@ public class Tracker {
 
     public void saveLoot() {
         save();
-    }
-
-    /** Drops you got, followed by listed items you have not got yet. */
-    public List<String> lootFor(String name) {
-        List<String> lines = new ArrayList<>(dropsFor(name));
-        TreeSet<String> missing = new TreeSet<>();
-        for (String key : data.stringPropertyNames()) {
-            if (!key.startsWith("loot.")) continue;
-            String[] part = key.substring(5).split("\\|", 3);
-            if (!name.isEmpty() && !matches(part[0], name)) continue;
-            String entry = part[2] + " (1 in " + data.getProperty(key) + ")";
-            if (lines.stream().noneMatch(l -> l.replace(",", "").startsWith(entry.replace(",", "") + " x"))) {
-                missing.add("\u00a77" + entry + " x0");
-            }
-        }
-        if (!missing.isEmpty()) lines.remove("No drops recorded.");
-        lines.addAll(missing);
-        return lines;
     }
 
     public List<String> drops(String filter) {

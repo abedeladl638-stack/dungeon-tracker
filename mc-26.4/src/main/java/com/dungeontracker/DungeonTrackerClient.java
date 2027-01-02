@@ -26,6 +26,30 @@ public class DungeonTrackerClient implements ClientModInitializer {
     private boolean openMenu = false;
     private int ticksLeft = -1;
 
+    private static final int[] LEGACY = {0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xFFAA00,
+            0xAAAAAA, 0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF};
+
+    /** The colour the server gave to this word inside a message, or -1. */
+    private static int colorOf(Component message, String word) {
+        StringBuilder plain = new StringBuilder();
+        java.util.List<Integer> colors = new java.util.ArrayList<>();
+        message.visit((style, text) -> {
+            int color = style.getColor() == null ? -1 : style.getColor().getValue();
+            for (int i = 0; i < text.length(); i++) {
+                if (text.charAt(i) == '\u00a7' && i + 1 < text.length()) {
+                    int code = "0123456789abcdef".indexOf(Character.toLowerCase(text.charAt(++i)));
+                    if (code >= 0) color = LEGACY[code];
+                    continue;
+                }
+                plain.append(text.charAt(i));
+                colors.add(color);
+            }
+            return java.util.Optional.empty();
+        }, net.minecraft.network.chat.Style.EMPTY);
+        int at = plain.indexOf(word);
+        return at < 0 ? -1 : colors.get(at);
+    }
+
     /** Only reads what the open menu already shows; it never clicks anything. */
     private static void readLoot(Tracker tracker, AbstractContainerScreen<?> screen) {
         String title = screen.getTitle().getString();
@@ -35,6 +59,9 @@ public class DungeonTrackerClient implements ClientModInitializer {
             if (slot.container instanceof Inventory || !slot.hasItem()) continue;
             ItemLore lore = slot.getItem().get(DataComponents.LORE);
             if (lore == null) continue;
+            String name = slot.getItem().getHoverName().getString();
+            int color = colorOf(slot.getItem().getHoverName(), name.replaceAll("\u00a7.", ""));
+            if (color >= 0) tracker.setColor(name, color);
             changed |= tracker.addLoot(title, slot.getItem().getHoverName().getString(),
                     lore.lines().stream().map(Component::getString).toList());
         }
@@ -49,6 +76,14 @@ public class DungeonTrackerClient implements ClientModInitializer {
                 "key.dungeontracker.menu", InputConstants.KEY_RSHIFT, KeyMapping.Category.MISC));
 
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            if (!overlay) {
+                String plain = message.getString().replaceAll("\u00a7.", "");
+                java.util.regex.Matcher drop = java.util.regex.Pattern.compile("DROP!.* has looted (.+?) \\(1 in ").matcher(plain);
+                if (drop.find()) {
+                    int color = colorOf(message, drop.group(1));
+                    if (color >= 0) tracker.setColor(drop.group(1), color);
+                }
+            }
             if (!overlay && tracker.onChat(message.getString(), System.currentTimeMillis(),
                     Minecraft.getInstance().getUser().getName())
                     && tracker.setting("auto", "false").equals("true")) {
@@ -78,11 +113,28 @@ public class DungeonTrackerClient implements ClientModInitializer {
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("dungeontracker", "hud"), (graphics) -> {
             if (!tracker.setting("hud", "true").equals("true")) return;
-            int y = 5;
-            for (String line : tracker.summary()) {
-                graphics.text(Minecraft.getInstance().font, line, 5, y, 0xFFFFFFFF);
+            var font = Minecraft.getInstance().font;
+            var rows = tracker.panel();
+            int wide = 0;
+            for (Tracker.Row row : rows) wide = Math.max(wide, font.width(row.text()));
+            int w = wide + 10, h = rows.size() * 10 + 7;
+            float s = Integer.parseInt(tracker.setting("hudSize", "100")) / 100f;
+            int corner = Integer.parseInt(tracker.setting("corner", "0"));
+            float px = corner % 2 == 0 ? 4 : graphics.guiWidth() - w * s - 4;
+            float py = corner < 2 ? 4 : graphics.guiHeight() - h * s - 4;
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(px, py);
+            graphics.pose().scale(s, s);
+            if (tracker.setting("hudBackground", "true").equals("true")) {
+                graphics.fill(0, 0, w, h, 0x90101018);
+                graphics.fill(0, 0, 2, h, 0xFFFFAA00);
+            }
+            int y = 4;
+            for (Tracker.Row row : rows) {
+                graphics.text(font, row.text(), 5, y, 0xFF000000 | row.color());
                 y += 10;
             }
+            graphics.pose().popMatrix();
         });
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registry) -> dispatcher.register(
