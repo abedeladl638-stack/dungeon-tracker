@@ -202,6 +202,50 @@ public class Tracker {
         return lines;
     }
 
+    private static final Pattern LOOT_TITLE = Pattern.compile("^\\s*(.+?) Drops\\s*[\u2014\u2013-]\\s*(.+?)\\s*$");
+    private static final Pattern CHANCE = Pattern.compile("Drop chance:\\s*1 in ([\\d,.]+)");
+
+    public static boolean isLootTitle(String title) {
+        return LOOT_TITLE.matcher(title).matches();
+    }
+
+    /** Remembers one item from a "<dungeon> Drops" menu. Returns true if it was new or changed. */
+    public boolean addLoot(String title, String item, List<String> lore) {
+        Matcher t = LOOT_TITLE.matcher(title);
+        if (!t.matches()) return false;
+        for (String line : lore) {
+            Matcher c = CHANCE.matcher(line);
+            if (!c.find()) continue;
+            String key = "loot." + t.group(1) + "|" + t.group(2) + "|" + item;
+            if (c.group(1).equals(data.getProperty(key))) return false;
+            data.setProperty(key, c.group(1));
+            return true;
+        }
+        return false;
+    }
+
+    public void saveLoot() {
+        save();
+    }
+
+    /** Drops you got, followed by listed items you have not got yet. */
+    public List<String> lootFor(String name) {
+        List<String> lines = new ArrayList<>(dropsFor(name));
+        TreeSet<String> missing = new TreeSet<>();
+        for (String key : data.stringPropertyNames()) {
+            if (!key.startsWith("loot.")) continue;
+            String[] part = key.substring(5).split("\\|", 3);
+            if (!name.isEmpty() && !matches(part[0], name)) continue;
+            String entry = part[2] + " (1 in " + data.getProperty(key) + ")";
+            if (lines.stream().noneMatch(l -> l.replace(",", "").startsWith(entry.replace(",", "") + " x"))) {
+                missing.add("\u00a77" + entry + " x0");
+            }
+        }
+        if (!missing.isEmpty()) lines.remove("No drops recorded.");
+        lines.addAll(missing);
+        return lines;
+    }
+
     public List<String> drops(String filter) {
         return collect(filter.toLowerCase(), false);
     }

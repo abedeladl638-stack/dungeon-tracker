@@ -15,11 +15,31 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.resources.Identifier;
 
 public class DungeonTrackerClient implements ClientModInitializer {
     private boolean openMenu = false;
     private int ticksLeft = -1;
+
+    /** Only reads what the open menu already shows; it never clicks anything. */
+    private static void readLoot(Tracker tracker, AbstractContainerScreen<?> screen) {
+        String title = screen.getTitle().getString();
+        if (!Tracker.isLootTitle(title)) return;
+        boolean changed = false;
+        for (Slot slot : screen.getMenu().slots) {
+            if (slot.container instanceof Inventory || !slot.hasItem()) continue;
+            ItemLore lore = slot.getItem().get(DataComponents.LORE);
+            if (lore == null) continue;
+            changed |= tracker.addLoot(title, slot.getItem().getHoverName().getString(),
+                    lore.lines().stream().map(Component::getString).toList());
+        }
+        if (changed) tracker.saveLoot();
+    }
 
     @Override
     public void onInitializeClient() {
@@ -46,6 +66,9 @@ public class DungeonTrackerClient implements ClientModInitializer {
             if (openMenu) {
                 openMenu = false;
                 client.setScreen(new Menu(tracker));
+            }
+            if (client.screen instanceof AbstractContainerScreen<?> container) {
+                readLoot(tracker, container);
             }
             tracker.addPoint(client.player.getX(), client.player.getY(), client.player.getZ());
             if (ticksLeft < 0 || ticksLeft-- > 0) return;

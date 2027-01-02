@@ -116,7 +116,7 @@ public class Menu extends Screen {
             lines.add("");
         }
         lines.add("\u00a7dDrops:");
-        lines.addAll(tracker.dropsFor(selected));
+        lines.addAll(tracker.lootFor(selected));
         scroll = Math.max(0, Math.min(scroll, lines.size() - 16));
         for (int i = scroll; i < lines.size() && i < scroll + 16; i++) {
             g.drawString(font, fit(lines.get(i), W - 152), x + 146, y + 55 + (i - scroll) * 10, 0xFFFFFFFF);
