@@ -286,6 +286,7 @@ public class Tracker {
         if (n.startsWith("galaxy capsule")) return 0xAA00AA;
         if (n.startsWith("evolution capsule")) return 0xFF5555;
         if (n.startsWith("6-star")) return 0xFF77DD;
+        if (n.startsWith("nightshade capsule")) return 0xB39DFF;
         String seen = data.getProperty("color." + n);
         if (seen != null) return Integer.parseInt(seen);
         if (n.startsWith("credit")) return 0x55FFFF;
@@ -351,6 +352,7 @@ public class Tracker {
             case "The Arctic" -> "Cyber Capsule";
             case "Wild West" -> "Galaxy Capsule";
             case "Pixel Grove" -> "Evolution Capsule";
+            case "Dark Forest" -> "Nightshade Capsule";
             default -> "Secondary Capsule";
         };
         String label = specialName.isEmpty() ? fallback : title(specialName);
