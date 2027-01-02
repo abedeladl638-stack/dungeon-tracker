@@ -153,7 +153,7 @@ public class Menu extends Screen {
         stepper(g, 2, 0, "menuSize", 100, 10, 50, 100, "%");
         card(g, 0, 1, "Background", Items.GLASS);
         stepper(g, 0, 1, "menuOpacity", 90, 15, 0, 100, "%");
-        card(g, 1, 1, "Theme", Items.PINK_DYE);
+        card(g, 1, 1, "Theme", Items.AMETHYST_SHARD);
         int a = number("accent", 0);
         button(g, 142, 148, 96, 16, ACCENT_NAMES[a], false,
                 () -> tracker.set("accent", String.valueOf((a + 1) % ACCENT_NAMES.length)));

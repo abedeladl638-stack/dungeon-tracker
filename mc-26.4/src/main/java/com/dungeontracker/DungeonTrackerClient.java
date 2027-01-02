@@ -33,8 +33,9 @@ public class DungeonTrackerClient implements ClientModInitializer {
     private static int colorOf(Component message, String word) {
         StringBuilder plain = new StringBuilder();
         java.util.List<Integer> colors = new java.util.ArrayList<>();
-        message.visit((style, text) -> {
-            int color = style.getColor() == null ? -1 : style.getColor().getValue();
+        for (Component part : message.toFlatList()) {
+            int color = part.getStyle().getColor() == null ? -1 : part.getStyle().getColor().getValue();
+            String text = part.getString();
             for (int i = 0; i < text.length(); i++) {
                 if (text.charAt(i) == '\u00a7' && i + 1 < text.length()) {
                     int code = "0123456789abcdef".indexOf(Character.toLowerCase(text.charAt(++i)));
@@ -44,8 +45,7 @@ public class DungeonTrackerClient implements ClientModInitializer {
                 plain.append(text.charAt(i));
                 colors.add(color);
             }
-            return java.util.Optional.empty();
-        }, net.minecraft.network.chat.Style.EMPTY);
+        }
         int at = plain.indexOf(word);
         return at < 0 ? -1 : colors.get(at);
     }
