@@ -56,27 +56,6 @@ public class Abilities {
         return any;
     }
 
-    /** Whether an item is the one this ability came from, by its name or description. */
-    private boolean belongs(String ability, String itemText) {
-        String text = itemText.toLowerCase();
-        String held = owner.getOrDefault(ability, "").toLowerCase();
-        return text.contains(ability.toLowerCase()) || (!held.isEmpty() && text.startsWith(held + "\n"));
-    }
-
-    /**
-     * Only the abilities of the tech you are using: those of the item in hand, or, while you hold
-     * something else, those of items still in your hotbar or off hand.
-     */
-    private java.util.Set<String> current(String held, List<String> carried) {
-        java.util.Set<String> inHand = new java.util.HashSet<>();
-        java.util.Set<String> nearby = new java.util.HashSet<>();
-        for (String name : readyAt.keySet()) {
-            if (belongs(name, held)) inHand.add(name);
-            if (carried.stream().anyMatch(item -> belongs(name, item))) nearby.add(name);
-        }
-        return inHand.isEmpty() ? nearby : inHand;
-    }
-
     public List<Tracker.Row> rows(long now, boolean laser, boolean tech, String held, List<String> carried) {
         List<Tracker.Row> rows = new ArrayList<>();
         if (laser && now - laserSeen < 500) {
@@ -85,8 +64,7 @@ public class Abilities {
             rows.add(new Tracker.Row(laserName + "  " + laserPercent + "%  " + laserState, color));
         }
         if (tech) {
-            java.util.Set<String> shown = current(held, carried);
-            readyAt.forEach((name, at) -> { if (shown.contains(name)) rows.add(now >= at
+            readyAt.forEach((name, at) -> { if (now < at + 3000) rows.add(now >= at
                     ? new Tracker.Row(name + "  READY", 0x55FF55)
                     : new Tracker.Row(name + "  " + (at - now + 999) / 1000 + "s", 0xFFFF55)); });
         }
