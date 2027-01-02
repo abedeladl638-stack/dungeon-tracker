@@ -6,7 +6,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Beacon mine resets (every 45 minutes) Dungeon Frenzy (every 30 to 70 minutes)
- *  and KOTH Anarchy (every 30 to 45 minutes). */
+ *  and KOTH Anarchy (every 30 to 70 minutes). */
 public class Timers {
     private static final long MIN = 60_000, BEACON = 45 * MIN;
     private static final Pattern RESET = Pattern.compile("^\\W*BEACON MINES\\W+All beacon mines have reset", Pattern.CASE_INSENSITIVE);
@@ -109,14 +109,14 @@ public class Timers {
         }
         if (tracker.setting("showKoth", "true").equals("true")) {
             long at = get("kothAt");
-            if (at == 0 || now - at >= 45 * MIN) {
+            if (at == 0 || now - at >= 70 * MIN) {
                 rows.add(new Tracker.Row("KOTH: waiting till next one", 0xFFFF55));
             } else {
                 long since = now - at;
                 rows.add(new Tracker.Row("Last KOTH: " + span(since) + " ago", 0xFFFF55));
-                String next = since < 30 * MIN ? "in " + (30 * MIN - since + MIN - 1) / MIN + "-" + (45 * MIN - since + MIN - 1) / MIN + "m"
-                        : "any moment";
-                rows.add(new Tracker.Row("Next KOTH: " + next, since >= 30 * MIN ? 0x55FF55 : 0xFFFFFF));
+                String next = since < 30 * MIN ? "in " + (30 * MIN - since + MIN - 1) / MIN + "-" + (70 * MIN - since) / MIN + "m"
+                        : since < 45 * MIN ? "within " + (70 * MIN - since) / MIN + "m" : "any moment";
+                rows.add(new Tracker.Row("Next KOTH: " + next, since >= 45 * MIN ? 0x55FF55 : 0xFFFFFF));
             }
         }
         return rows;
