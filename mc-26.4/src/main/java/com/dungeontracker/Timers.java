@@ -22,23 +22,26 @@ public class Timers {
         return Long.parseLong(tracker.setting(key, "0"));
     }
 
-    public void read(String raw, long now) {
+    /** Returns true when a Dungeon Frenzy has just started. */
+    public boolean read(String raw, long now) {
         String line = raw.replaceAll("\u00a7.", "").trim();
-        if (line.contains("\u00bb")) return; // a player talking
+        if (line.contains("\u00bb")) return false; // a player talking
         if (RESET.matcher(line).find()) {
             tracker.set("beaconNext", String.valueOf(now + BEACON));
-            return;
+            return false;
         }
         Matcher m = COUNTDOWN.matcher(line);
         if (m.find() && (m.group(1) != null || m.group(2) != null)) {
             long left = (m.group(1) == null ? 0 : Long.parseLong(m.group(1))) * MIN
                     + (m.group(2) == null ? 0 : Long.parseLong(m.group(2))) * 1000;
             if (Math.abs(get("beaconNext") - now - left) > 2000) tracker.set("beaconNext", String.valueOf(now + left));
-            return;
+            return false;
         }
         if (FRENZY.matcher(line).matches() && now - get("frenzyAt") > 5 * MIN) {
             tracker.set("frenzyAt", String.valueOf(now));
+            return true;
         }
+        return false;
     }
 
     /** Call while connected. After time away, a frenzy may have been missed, so forget the old one. */

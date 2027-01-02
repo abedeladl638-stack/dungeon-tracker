@@ -24,6 +24,7 @@ import net.minecraft.resources.Identifier;
 
 public class DungeonTrackerClient implements ClientModInitializer {
     private boolean openMenu = false;
+    private long waveAt = 0;
     private final Abilities abilities = new Abilities();
     private int ticksLeft = -1;
 
@@ -113,7 +114,15 @@ public class DungeonTrackerClient implements ClientModInitializer {
         Timers timers = new Timers(tracker);
 
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
-            timers.read(message.getString(), System.currentTimeMillis());
+            long now = System.currentTimeMillis();
+            if (timers.read(message.getString(), now) && !overlay && tracker.setting("frenzySound", "true").equals("true")) {
+                Alerts.play(tracker, "frenzy");
+            }
+            String said = message.getString().replaceAll("\u00a7.", "");
+            if (said.matches("(?i)\\W*Wave cleared\\b.*") && !said.contains("\u00bb")) {
+                if (tracker.setting("waveTitle", "true").equals("true")) waveAt = now;
+                if (tracker.setting("waveSound", "true").equals("true")) Alerts.play(tracker, "wave");
+            }
             if (!overlay) {
                 String plain = message.getString().replaceAll("\u00a7.", "");
                 java.util.regex.Matcher drop = java.util.regex.Pattern.compile("DROP!.* has looted (.+?) \\(1 in ").matcher(plain);
@@ -178,23 +187,40 @@ public class DungeonTrackerClient implements ClientModInitializer {
             var carried = new java.util.ArrayList<String>();
             for (int i = 0; i < 9; i++) carried.add(describe(player.getInventory().getItem(i)));
             carried.add(describe(player.getOffhandItem()));
-            var rows = abilities.rows(System.currentTimeMillis(), tracker.setting("laser", "true").equals("true"),
-                    tracker.setting("tech", "true").equals("true"), describe(player.getMainHandItem()), carried);
-            if (rows.isEmpty()) return;
+            long now = System.currentTimeMillis();
+            var carried = new java.util.ArrayList<String>();
+            var laser = abilities.rows(now, tracker.setting("laser", "true").equals("true"), false, "", carried);
+            var tech = abilities.rows(now, false, tracker.setting("tech", "true").equals("true"), "", carried);
             var font = Minecraft.getInstance().font;
             boolean background = tracker.setting("abilityBackground", "true").equals("true");
-            float s = Integer.parseInt(tracker.setting("abilitySize", "120")) / 100f;
-            graphics.pose().pushMatrix();
-            graphics.pose().translate(graphics.guiWidth() / 2f,
-                    graphics.guiHeight() * Integer.parseInt(tracker.setting("abilityY", "62")) / 100f);
-            graphics.pose().scale(s, s);
-            int y = 0;
-            for (Tracker.Row row : rows) {
-                int half = font.width(row.text()) / 2;
-                if (background) graphics.fill(-half - 4, y - 2, half + 4, y + 10, 0x80101018);
-                graphics.text(font, row.text(), -half, y, 0xFF000000 | row.color());
-                y += 13;
+            float y = graphics.guiHeight() * Integer.parseInt(tracker.setting("abilityY", "62")) / 100f;
+            for (int group = 0; group < 2; group++) { // laser first, then tech, each with its own size
+                float s = Integer.parseInt(tracker.setting(group == 0 ? "laserSize" : "abilitySize", "120")) / 100f;
+                for (Tracker.Row row : group == 0 ? laser : tech) {
+                    int half = font.width(row.text()) / 2;
+                    graphics.pose().pushMatrix();
+                    graphics.pose().translate(graphics.guiWidth() / 2f, y);
+                    graphics.pose().scale(s, s);
+                    if (background) graphics.fill(-half - 4, -2, half + 4, 10, 0x80101018);
+                    graphics.text(font, row.text(), -half, 0, 0xFF000000 | row.color());
+                    graphics.pose().popMatrix();
+                    y += 13 * s;
+                }
             }
+        });
+
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("dungeontracker", "wave"), (graphics) -> {
+            long age = System.currentTimeMillis() - waveAt;
+            if (age >= 1000) return;
+            var font = Minecraft.getInstance().font;
+            float pop = Math.min(1f, age / 150f);
+            float s = 2f * Integer.parseInt(tracker.setting("waveSize", "100")) / 100f * (0.7f + 0.3f * pop);
+            int alpha = age < 800 ? 255 : (int) (255 * (1000 - age) / 200);
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(graphics.guiWidth() / 2f, graphics.guiHeight() * 0.3f);
+            graphics.pose().scale(s, s);
+            String title = "\u00a7l\u2714 Wave Cleared";
+            graphics.text(font, title, -font.width(title) / 2, -4, (Math.max(5, alpha) << 24) | 0x55FF55);
             graphics.pose().popMatrix();
         });
 

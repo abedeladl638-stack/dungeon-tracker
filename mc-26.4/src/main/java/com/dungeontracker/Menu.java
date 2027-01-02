@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 public class Menu extends Screen {
-    private static final String[] TABS = {"\u2699 Main", "\u2726 HUD", "\u26a1 Skill", "\u231b Time", "\u2605 Stats", "\u2756 Drops", "\u270e Color"};
+    private static final String[] TABS = {"\u2699 Main", "\u2726 HUD", "\u26a1 Skill", "\u231b Time", "\u2605 Stats", "\u2756 Drops", "\u270e Color", "\u266b Alert"};
     private static final int W = 380, H = 240;
     private static final int[] ACCENTS = {0x3FE0EE, 0x8FD8FF, 0xB45CFF, 0xFFB020, 0x35E08A, 0xFF7FAA};
     private static final String[] ACCENT_NAMES = {"Soul", "Ice", "Void", "Gold", "Emerald", "Sakura", "Rainbow"};
@@ -165,6 +165,7 @@ public class Menu extends Screen {
         else if (tab == 2) abilities(g);
         else if (tab == 3) timerTab(g);
         else if (tab == 6) colorsTab(g);
+        else if (tab == 7) alertsTab(g);
         else details(g, tab == 4);
         g.pose().popMatrix();
         if (moving) effects(g, now, accent);
@@ -291,13 +292,17 @@ public class Menu extends Screen {
         toggle(g, 1, 0, "tech", "true");
         card(g, 2, 0, "\u266b Ready Sound", Items.BELL);
         toggle(g, 2, 0, "readySound", "true");
-        card(g, 0, 1, "Ability Text Size", Items.SPYGLASS);
+        card(g, 0, 1, "Tech Size", Items.SPYGLASS);
         stepper(g, 0, 1, "abilitySize", 120, 10, 60, 250, "%");
         card(g, 1, 1, "Ability Height", Items.LADDER);
         stepper(g, 1, 1, "abilityY", 62, 2, 20, 80, "%");
         card(g, 2, 1, "Text Background", Items.PAINTING);
         toggle(g, 2, 1, "abilityBackground", "true");
         g.text(font, "Tech abilities appear after you first use them.", 14, 180, 0xFFD0D3DC);
+        int laser = number("laserSize", 120);
+        g.text(font, "\u26a1 Laser Size: " + laser + "%", 14, 200, 0xFF55FFFF);
+        button(g, 150, 196, 16, 16, "-", false, () -> tracker.set("laserSize", String.valueOf(Math.max(60, laser - 10))));
+        button(g, 172, 196, 16, 16, "+", false, () -> tracker.set("laserSize", String.valueOf(Math.min(250, laser + 10))));
     }
 
     /** Breathing edges and a burst where you click. */
@@ -474,6 +479,32 @@ public class Menu extends Screen {
             case "" -> "\u2605 ";
             default -> "\u2726 ";
         };
+    }
+
+    private void alertsTab(GuiGraphicsExtractor g) {
+        card(g, 0, 0, "\u2714 Wave Title", Items.OAK_SIGN);
+        toggle(g, 0, 0, "waveTitle", "true");
+        card(g, 1, 0, "Title Size", Items.SPYGLASS);
+        stepper(g, 1, 0, "waveSize", 100, 10, 50, 250, "%");
+        card(g, 2, 0, "\u266b Wave Sound", Items.NOTE_BLOCK);
+        toggle(g, 2, 0, "waveSound", "true");
+        card(g, 0, 1, "\u2605 Frenzy Sound", Items.NETHER_STAR);
+        toggle(g, 0, 1, "frenzySound", "true");
+        soundRow(g, "wave", "Wave", 180);
+        soundRow(g, "frenzy", "Frenzy", 204);
+    }
+
+    private void soundRow(GuiGraphicsExtractor g, String kind, String label, int y) {
+        int tone = Alerts.tone(tracker, kind), volume = number(kind + "Volume", 50);
+        g.text(font, label, 14, y + 4, 0xFFFFFFFF);
+        button(g, 60, y, 80, 16, Alerts.TONES[tone], false, () -> {
+            tracker.set(kind + "Tone", String.valueOf((tone + 1) % Alerts.TONES.length));
+            Alerts.play(tracker, kind);
+        });
+        button(g, 150, y, 16, 16, "-", false, () -> tracker.set(kind + "Volume", String.valueOf(Math.max(0, volume - 10))));
+        g.centeredText(font, volume + "%", 190, y + 4, 0xFFFFFFFF);
+        button(g, 214, y, 16, 16, "+", false, () -> tracker.set(kind + "Volume", String.valueOf(Math.min(100, volume + 10))));
+        button(g, 250, y, 70, 16, "\u266b Test", false, () -> Alerts.play(tracker, kind));
     }
 
     private void general(GuiGraphicsExtractor g) {
