@@ -257,7 +257,7 @@ public class Tracker {
     public record Row(String text, int color) {}
 
     private static String norm(String item) {
-        return item.replaceAll("[^A-Za-z0-9() -]", "").replaceAll(" +", " ").trim().toLowerCase();
+        return item.replaceAll("[^A-Za-z0-9() .-]", "").replaceAll(" +", " ").trim().toLowerCase();
     }
 
     private static String title(String name) {
