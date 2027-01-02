@@ -14,8 +14,9 @@ public final class Hud {
         return java.awt.Color.HSBtoRGB(System.currentTimeMillis() % 4000 / 4000f, 0.65f, 1f) & 0xFFFFFF;
     }
 
-    public static void box(GuiGraphicsExtractor g, Font font, Tracker tracker, List<Tracker.Row> rows, String corner, String size, boolean background) {
-        if (rows.isEmpty()) return;
+    /** Draws a box and returns where it is: x, y, width, height. */
+    public static int[] box(GuiGraphicsExtractor g, Font font, Tracker tracker, List<Tracker.Row> rows, String name, String corner, String size, boolean background) {
+        if (rows.isEmpty()) return null;
         long now = System.currentTimeMillis();
         boolean moving = tracker.setting("animations", "true").equals("true");
         int accent = themeColor(tracker);
@@ -26,7 +27,14 @@ public final class Hud {
         float s = Integer.parseInt(size) / 100f;
         int c = Integer.parseInt(corner);
         g.pose().pushMatrix();
-        g.pose().translate(c % 2 == 0 ? 4 : g.guiWidth() - w * s - 4, c < 2 ? 4 : g.guiHeight() - h * s - 4);
+        float px = c % 2 == 0 ? 4 : g.guiWidth() - w * s - 4;
+        float py = c < 2 ? 4 : g.guiHeight() - h * s - 4;
+        String savedX = tracker.setting(name + "X", ""), savedY = tracker.setting(name + "Y", "");
+        if (!savedX.isEmpty() && !savedY.isEmpty()) { // dragged to a spot of your own
+            px = (g.guiWidth() - w * s) * Integer.parseInt(savedX) / 1000f;
+            py = (g.guiHeight() - h * s) * Integer.parseInt(savedY) / 1000f;
+        }
+        g.pose().translate(px, py);
         g.pose().scale(s, s);
 
         if (background) {
@@ -71,5 +79,6 @@ public final class Hud {
             y += 11;
         }
         g.pose().popMatrix();
+        return new int[] {Math.round(px), Math.round(py), Math.round(w * s), Math.round(h * s)};
     }
 }

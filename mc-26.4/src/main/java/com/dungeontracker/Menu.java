@@ -338,7 +338,11 @@ public class Menu extends Screen {
         card(g, 2, 1, "Box Position", Items.COMPASS);
         String[] corners = {"Top Left", "Top Right", "Bottom Left", "Bottom Right"};
         int c = number("timerCorner", 1);
-        button(g, 260, 148, 96, 16, corners[c], false, () -> tracker.set("timerCorner", String.valueOf((c + 1) % 4)));
+        button(g, 260, 148, 96, 16, corners[c], false, () -> {
+            tracker.set("timerCorner", String.valueOf((c + 1) % 4));
+            tracker.set("timerX", "");
+        });
+        button(g, 115, 220, 150, 16, "\u2725 Drag Panels", false, () -> minecraft.gui.setScreen(new MoveScreen(tracker, timers)));
         int y = 180;
         for (Tracker.Row row : timers.rows(System.currentTimeMillis())) {
             g.centeredText(font, row.text(), W / 2, y, 0xFF000000 | row.color());
@@ -548,7 +552,11 @@ public class Menu extends Screen {
         String[] corners = {"Top Left", "Top Right", "Bottom Left", "Bottom Right"};
         int c = number("corner", 0);
         button(g, 196, 192, 150, 18, "Position: " + corners[c], false,
-                () -> tracker.set("corner", String.valueOf((c + 1) % 4)));
+                () -> {
+                    tracker.set("corner", String.valueOf((c + 1) % 4));
+                    tracker.set("hudX", "");
+                });
+        button(g, 115, 218, 150, 16, "\u2725 Drag Panels", false, () -> minecraft.gui.setScreen(new MoveScreen(tracker, timers)));
     }
 
     private void details(GuiGraphicsExtractor g, boolean stats) {

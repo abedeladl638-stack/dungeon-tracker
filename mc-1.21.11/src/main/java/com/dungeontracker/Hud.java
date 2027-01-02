@@ -29,10 +29,10 @@ public final class Hud {
         g.pose().pushMatrix();
         float px = c % 2 == 0 ? 4 : g.guiWidth() - w * s - 4;
         float py = c < 2 ? 4 : g.guiHeight() - h * s - 4;
-        String x = tracker.setting(name + "X", ""), y0 = tracker.setting(name + "Y", "");
-        if (!x.isEmpty() && !y0.isEmpty()) { // dragged to a spot of your own
-            px = (g.guiWidth() - w * s) * Integer.parseInt(x) / 1000f;
-            py = (g.guiHeight() - h * s) * Integer.parseInt(y0) / 1000f;
+        String savedX = tracker.setting(name + "X", ""), savedY = tracker.setting(name + "Y", "");
+        if (!savedX.isEmpty() && !savedY.isEmpty()) { // dragged to a spot of your own
+            px = (g.guiWidth() - w * s) * Integer.parseInt(savedX) / 1000f;
+            py = (g.guiHeight() - h * s) * Integer.parseInt(savedY) / 1000f;
         }
         g.pose().translate(px, py);
         g.pose().scale(s, s);
