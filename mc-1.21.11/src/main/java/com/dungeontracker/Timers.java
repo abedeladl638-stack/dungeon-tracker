@@ -13,6 +13,9 @@ public class Timers {
     private static final Pattern COUNTDOWN = Pattern.compile("^\\W*Beacons? reset in\\s+(?:(\\d+)m)?\\s*(?:(\\d+)s)?", Pattern.CASE_INSENSITIVE);
     private static final Pattern FRENZY = Pattern.compile("^\\W*(?:A |THE )?DUNGEON FRENZY\\b(?!.*\\b(end|ended|over|in \\d)).*", Pattern.CASE_INSENSITIVE);
     private static final Pattern KOTH = Pattern.compile("For the next \\d+ minutes?,?\\s*earn \\d+x KOTH credits", Pattern.CASE_INSENSITIVE);
+    // The end notice ("KOTH ANARCHY - Event ended") has more on its line, so it does not match.
+    private static final Pattern KOTH = Pattern.compile("^\\W*KOTH ANARCHY\\W*$|For the next \\d+ minutes?, earn \\S+ KOTH credits",
+            Pattern.CASE_INSENSITIVE | Pattern.MULTILINE);
     private final Tracker tracker;
 
     public Timers(Tracker tracker) {
@@ -59,6 +62,14 @@ public class Timers {
             return true;
         }
         return false;
+    }
+
+    /** Returns true when a KOTH Anarchy has just started. */
+    public boolean readKoth(String raw, long now) {
+        String text = raw.replaceAll("\u00a7.", "");
+        if (text.contains("\u00bb") || !KOTH.matcher(text).find() || now - get("kothAt") <= 10 * MIN) return false;
+        tracker.set("kothAt", String.valueOf(now));
+        return true;
     }
 
     private long warnedFor = 0;
@@ -110,6 +121,17 @@ public class Timers {
                 rows.add(new Tracker.Row("Last KOTH: " + span(since) + " ago", 0xFFFF55));
                 String next = since < 30 * MIN ? "in " + (30 * MIN - since + MIN - 1) / MIN + "-" + (45 * MIN - since + MIN - 1) / MIN + "m"
                         : "any moment";
+                rows.add(new Tracker.Row("Next KOTH: " + next, since >= 30 * MIN ? 0x55FF55 : 0xFFFFFF));
+            }
+        }
+        if (tracker.setting("showKoth", "true").equals("true")) {
+            long at = get("kothAt");
+            if (at == 0 || now - at >= 45 * MIN) {
+                rows.add(new Tracker.Row("KOTH: waiting till next one", 0xFFFF55));
+            } else {
+                long since = now - at;
+                rows.add(new Tracker.Row("Last KOTH: " + span(since) + " ago", 0xFFFF55));
+                String next = since < 30 * MIN ? "in " + (30 * MIN - since + MIN - 1) / MIN + "-" + (45 * MIN - since) / MIN + "m" : "any moment";
                 rows.add(new Tracker.Row("Next KOTH: " + next, since >= 30 * MIN ? 0x55FF55 : 0xFFFFFF));
             }
         }

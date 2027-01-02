@@ -114,6 +114,10 @@ public class DungeonTrackerClient implements ClientModInitializer {
             if (timers.read(message.getString(), now) && !overlay && tracker.setting("frenzySound", "true").equals("true")) {
                 Alerts.play(tracker, "frenzy");
             }
+            if (!overlay && timers.readKoth(message.getString(), now) && tracker.setting("showKoth", "true").equals("true")
+                    && tracker.setting("kothSound", "true").equals("true")) {
+                Alerts.play(tracker, "koth");
+            }
             String said = message.getString().replaceAll("\u00a7.", "");
             if (said.matches("(?i)\\W*Wave cleared\\b.*") && !said.contains("\u00bb")) {
                 if (tracker.setting("waveTitle", "true").equals("true")) waveAt = now;

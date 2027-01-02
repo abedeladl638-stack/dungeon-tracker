@@ -518,9 +518,13 @@ public class Menu extends Screen {
         button(g, 130, 148, 120, 16, "\u2725 Move Title", false, () -> minecraft.setScreen(new MoveScreen(tracker, timers)));
         card(g, 2, 1, "Beacon Warning", Items.BEACON);
         toggle(g, 2, 1, "beaconWarning", "true");
-        soundRow(g, "wave", "Wave", 174);
-        soundRow(g, "frenzy", "Frenzy", 195);
-        soundRow(g, "beacon", "Beacon", 216);
+        boolean koth = tracker.setting("kothSound", "true").equals("true");
+        button(g, 130, 122, 120, 16, "KOTH Sound: " + (koth ? "ON" : "OFF"), koth,
+                () -> tracker.set("kothSound", String.valueOf(!koth)));
+        soundRow(g, "wave", "Wave", 172);
+        soundRow(g, "frenzy", "Frenzy", 189);
+        soundRow(g, "koth", "KOTH", 206);
+        soundRow(g, "beacon", "Beacon", 223);
     }
 
     private void soundRow(GuiGraphics g, String kind, String label, int y) {
