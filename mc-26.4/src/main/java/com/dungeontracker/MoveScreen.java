@@ -11,7 +11,7 @@ import java.util.List;
 public class MoveScreen extends Screen {
     private final Tracker tracker;
     private final Timers timers;
-    private int[] panel, clock;
+    private int[] panel, clock, title;
     private String dragging = null;
     private double offsetX, offsetY;
     private int guiWidth, guiHeight;
@@ -34,6 +34,7 @@ public class MoveScreen extends Screen {
         rows.addAll(timers.rows(System.currentTimeMillis()));
         clock = Hud.box(g, font, tracker, rows, "timer", tracker.setting("timerCorner", "1"),
                 tracker.setting("timerSize", "100"), tracker.setting("timerBackground", "true").equals("true"));
+        title = Hud.wave(g, font, tracker, 1, 255);
     }
 
     private boolean grab(String name, int[] box, double x, double y) {
@@ -46,13 +47,13 @@ public class MoveScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        return grab("timer", clock, event.x(), event.y()) || grab("hud", panel, event.x(), event.y())
+        return grab("wave", title, event.x(), event.y()) || grab("timer", clock, event.x(), event.y()) || grab("hud", panel, event.x(), event.y())
                 || super.mouseClicked(event, doubleClick);
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        int[] box = "hud".equals(dragging) ? panel : "timer".equals(dragging) ? clock : null;
+        int[] box = "wave".equals(dragging) ? title : "hud".equals(dragging) ? panel : "timer".equals(dragging) ? clock : null;
         if (box == null) return false;
         tracker.set(dragging + "X", share(event.x() - offsetX, guiWidth - box[2]));
         tracker.set(dragging + "Y", share(event.y() - offsetY, guiHeight - box[3]));

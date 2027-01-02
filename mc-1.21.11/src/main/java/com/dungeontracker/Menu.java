@@ -494,6 +494,7 @@ public class Menu extends Screen {
         toggle(g, 2, 0, "waveSound", "true");
         card(g, 0, 1, "\u2605 Frenzy Sound", Items.NETHER_STAR);
         toggle(g, 0, 1, "frenzySound", "true");
+        button(g, 130, 148, 120, 16, "\u2725 Move Title", false, () -> minecraft.setScreen(new MoveScreen(tracker, timers)));
         soundRow(g, "wave", "Wave", 180);
         soundRow(g, "frenzy", "Frenzy", 204);
     }

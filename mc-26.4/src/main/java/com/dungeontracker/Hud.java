@@ -81,4 +81,23 @@ public final class Hud {
         g.pose().popMatrix();
         return new int[] {Math.round(px), Math.round(py), Math.round(w * s), Math.round(h * s)};
     }
+
+    /** The "Wave Cleared" title, at the middle of the screen or wherever you dragged it. */
+    public static int[] wave(GuiGraphicsExtractor g, Font font, Tracker tracker, float pop, int alpha) {
+        String title = "\u00a7l\u2714 Wave Cleared";
+        float s = 2f * Integer.parseInt(tracker.setting("waveSize", "100")) / 100f;
+        float w = font.width(title) * s, h = 9 * s;
+        float cx = g.guiWidth() / 2f, cy = g.guiHeight() * 0.3f;
+        String savedX = tracker.setting("waveX", ""), savedY = tracker.setting("waveY", "");
+        if (!savedX.isEmpty() && !savedY.isEmpty()) {
+            cx = (g.guiWidth() - w) * Integer.parseInt(savedX) / 1000f + w / 2;
+            cy = (g.guiHeight() - h) * Integer.parseInt(savedY) / 1000f + h / 2;
+        }
+        g.pose().pushMatrix();
+        g.pose().translate(cx, cy);
+        g.pose().scale(s * pop, s * pop);
+        g.text(font, title, -font.width(title) / 2, -4, (Math.max(5, alpha) << 24) | 0x55FF55);
+        g.pose().popMatrix();
+        return new int[] {Math.round(cx - w / 2), Math.round(cy - h / 2), Math.round(w), Math.round(h)};
+    }
 }

@@ -49,9 +49,19 @@ public class Tracker {
     /** Returns true when the message says a final boss died. */
     public boolean onChat(String raw, long now, String player) {
         boolean finished = false;
+        String said = raw.replaceAll("\u00a7.", "");
+        if (AWAKENS.matcher(said).matches() && pendingBoss != null) { // that kill was only a mini boss
+            data.setProperty("mini." + pendingBoss, "true");
+            data.remove("final." + pendingBoss);
+            pendingBoss = null;
+            pendingDrops.clear();
+            save();
+        }
+        if (LEFT.matcher(said).matches()) commitPending();
         String line = raw.replaceAll("\u00a7.", "");
         Matcher start = START.matcher(line);
         if (start.matches()) {
+            commitPending();
             String difficulty = start.group(2).replaceAll("[^A-Za-z ]", "").trim().replaceAll(" +", " ");
             current = start.group(1).trim() + " " + difficulty;
             lastDungeon = current;
@@ -72,7 +82,13 @@ public class Tracker {
             String boss = m.group(1).trim();
             data.setProperty("kills." + boss, String.valueOf(kills(boss) + 1));
             save();
+            if (!isFinal(boss) && !data.containsKey("mini." + boss) && current != null) {
+                pendingBoss = boss;
+                pendingAt = now;
+            }
+            // an earlier mini boss that turns out to end this dungeon
             if (isFinal(boss)) {
+                pendingBoss = null;
                 captureUntil = now + 30_000;
                 finished = true;
                 finishRun(now);
@@ -96,6 +112,7 @@ public class Tracker {
     }
 
     public void cancelRun() {
+        commitPending();
         current = null;
         lastDungeon = null;
     }
@@ -359,6 +376,10 @@ public class Tracker {
     private void countDrop(String recorded, String item) {
         String n = norm(item);
         String menu = menuOf(recorded);
+        if (pendingBoss != null) {
+            if (n.startsWith("credit capsule")) pendingDrops.add("since.credit|");
+            else if (n.contains("module bag") || (n.endsWith("capsule") && !n.matches("\\d-star.*"))) pendingDrops.add("since.second|");
+        }
         if (n.startsWith("credit capsule")) data.setProperty("since.credit|" + menu, "0");
         else if (n.contains("module bag") || (n.endsWith("capsule") && !n.matches("\\d-star.*"))) {
             data.setProperty("since.second|" + menu, "0");
@@ -408,6 +429,30 @@ public class Tracker {
 
     public String credits(long runs) {
         return String.format(java.util.Locale.ROOT, "%.2f", runs * Integer.parseInt(setting("creditRate", "55")) / 100.0);
+    }
+
+    private static final Pattern AWAKENS = Pattern.compile("^\\W*BOSS\\b.*\\bawakens\\b.*");
+    private static final Pattern LEFT = Pattern.compile("^\\W*You left the dungeon.*");
+    // A kill of a boss we do not know yet. It counts once no further boss shows up.
+    private String pendingBoss = null;
+    private long pendingAt = 0;
+    private final java.util.Set<String> pendingDrops = new java.util.HashSet<>();
+
+    private void commitPending() {
+        if (pendingBoss != null && current != null) {
+            data.setProperty("final." + pendingBoss, "true");
+            String dungeon = menuOf(current);
+            finishRun(pendingAt);
+            for (String kind : pendingDrops) data.setProperty(kind + dungeon, "0");
+            save();
+        }
+        pendingBoss = null;
+        pendingDrops.clear();
+    }
+
+    /** Call regularly: counts a run if nothing else happened for three minutes after the boss. */
+    public void tick(long now) {
+        if (pendingBoss != null && now - pendingAt > 180_000) commitPending();
     }
 
     public List<Row> panel() {
@@ -516,7 +561,7 @@ public class Tracker {
     public int totalRuns() {
         int total = 0;
         for (String key : data.stringPropertyNames()) {
-            if (key.startsWith("final.")) total += kills(key.substring(6));
+            if (key.startsWith("run.") && key.endsWith(".count")) total += number(key);
         }
         return total;
     }

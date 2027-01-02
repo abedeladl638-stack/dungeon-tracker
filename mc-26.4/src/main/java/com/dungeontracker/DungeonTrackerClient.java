@@ -158,6 +158,7 @@ public class DungeonTrackerClient implements ClientModInitializer {
                 client.player.playSound(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 0.7f, 1.4f);
             }
             timers.online(System.currentTimeMillis());
+            tracker.tick(System.currentTimeMillis());
             tracker.addPoint(client.player.getX(), client.player.getY(), client.player.getZ());
             if (ticksLeft < 0 || ticksLeft-- > 0) return;
             String command = tracker.setting("command", "");
@@ -212,16 +213,9 @@ public class DungeonTrackerClient implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("dungeontracker", "wave"), (graphics) -> {
             long age = System.currentTimeMillis() - waveAt;
             if (age >= 1000) return;
-            var font = Minecraft.getInstance().font;
-            float pop = Math.min(1f, age / 150f);
-            float s = 2f * Integer.parseInt(tracker.setting("waveSize", "100")) / 100f * (0.7f + 0.3f * pop);
+            if (Minecraft.getInstance().gui.screen() instanceof MoveScreen) return;
             int alpha = age < 800 ? 255 : (int) (255 * (1000 - age) / 200);
-            graphics.pose().pushMatrix();
-            graphics.pose().translate(graphics.guiWidth() / 2f, graphics.guiHeight() * 0.3f);
-            graphics.pose().scale(s, s);
-            String title = "\u00a7l\u2714 Wave Cleared";
-            graphics.text(font, title, -font.width(title) / 2, -4, (Math.max(5, alpha) << 24) | 0x55FF55);
-            graphics.pose().popMatrix();
+            Hud.wave(graphics, Minecraft.getInstance().font, tracker, 0.7f + 0.3f * Math.min(1f, age / 150f), alpha);
         });
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registry) -> {

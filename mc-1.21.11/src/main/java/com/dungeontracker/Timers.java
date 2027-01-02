@@ -79,8 +79,8 @@ public class Timers {
                 long since = now - at;
                 rows.add(new Tracker.Row("Last Frenzy: " + span(since) + " ago", 0xFFAA00));
                 String next = since < 30 * MIN ? "in " + (30 * MIN - since + MIN - 1) / MIN + "-" + (70 * MIN - since) / MIN + "m"
-                        : since < 70 * MIN ? "any moment" : "unknown";
-                rows.add(new Tracker.Row("Next Frenzy: " + next, since >= 30 * MIN && since < 70 * MIN ? 0x55FF55 : 0xFFFFFF));
+                        : since < 45 * MIN ? "within " + (70 * MIN - since) / MIN + "m" : "any moment";
+                rows.add(new Tracker.Row("Next Frenzy: " + next, since >= 45 * MIN ? 0x55FF55 : 0xFFFFFF));
             }
         }
         return rows;
