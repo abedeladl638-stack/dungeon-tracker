@@ -153,7 +153,6 @@ public class DungeonTrackerClient implements ClientModInitializer {
                     && tracker.setting("tech", "true").equals("true")) {
                 client.player.playSound(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 0.7f, 1.4f);
             }
-            timers.online(System.currentTimeMillis());
             tracker.tick(System.currentTimeMillis());
             Alerts.tick(tracker);
             if (timers.beaconSoon(System.currentTimeMillis()) && tracker.setting("beaconWarning", "true").equals("true")) {

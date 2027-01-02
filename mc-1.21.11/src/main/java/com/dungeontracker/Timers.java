@@ -12,7 +12,6 @@ public class Timers {
     private static final Pattern COUNTDOWN = Pattern.compile("^\\W*Beacons? reset in\\s+(?:(\\d+)m)?\\s*(?:(\\d+)s)?", Pattern.CASE_INSENSITIVE);
     private static final Pattern FRENZY = Pattern.compile("^\\W*(?:A |THE )?DUNGEON FRENZY\\b(?!.*\\b(end|ended|over|in \\d)).*", Pattern.CASE_INSENSITIVE);
     private final Tracker tracker;
-    private long seenOnline = 0;
 
     public Timers(Tracker tracker) {
         this.tracker = tracker;
@@ -56,17 +55,6 @@ public class Timers {
         return false;
     }
 
-    /** Call while connected. After time away, a frenzy may have been missed, so forget the old one. */
-    public void online(long now) {
-        if (now - seenOnline < 20_000) return;
-        long last = Math.max(seenOnline, get("lastOnline"));
-        if (now - last > 90_000 && now - get("frenzyAt") >= 30 * MIN && get("frenzyAt") > 0) {
-            tracker.set("frenzyAt", "0");
-        }
-        seenOnline = now;
-        tracker.set("lastOnline", String.valueOf(now));
-    }
-
     private long warnedFor = 0;
 
     /** True once per cycle, when the beacons are 30 seconds from resetting. */
@@ -97,7 +85,7 @@ public class Timers {
         }
         if (tracker.setting("showFrenzy", "true").equals("true")) {
             long at = get("frenzyAt");
-            if (at == 0) {
+            if (at == 0 || now - at >= 70 * MIN) { // too old to tell you anything
                 rows.add(new Tracker.Row("Frenzy: waiting till next one", 0xFFAA00));
             } else {
                 long since = now - at;
