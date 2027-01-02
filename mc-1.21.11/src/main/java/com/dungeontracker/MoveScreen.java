@@ -27,7 +27,7 @@ public class MoveScreen extends Screen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         guiWidth = g.guiWidth();
         guiHeight = g.guiHeight();
-        g.drawCenteredString(font, "Drag a box to move it. Click a capsule to colour it. Esc when done.", width / 2, height / 2, 0xFFFFFFFF);
+        g.drawCenteredString(font, "Drag a box to move it. Click an item to colour it. Esc when done.", width / 2, height / 2, 0xFFFFFFFF);
         panel = Hud.box(g, font, tracker, tracker.panel(), "hud", tracker.setting("corner", "0"),
                 tracker.setting("hudSize", "100"), tracker.setting("hudBackground", "true").equals("true"));
         List<Tracker.Row> rows = new ArrayList<>();
@@ -85,7 +85,7 @@ public class MoveScreen extends Screen {
         List<Tracker.Row> rows = tracker.panel();
         if (inside < 18 || row >= rows.size()) return null;
         String text = rows.get(row).text();
-        if (!text.contains("Capsule") && !text.contains("Module Bag")) return null;
+        if (text.matches("(Completed|Credits|Best Time|Last Time|Average):.*") || !text.contains(":")) return null;
         int colon = text.indexOf(':');
         return (colon < 0 ? text : text.substring(0, colon)).replaceFirst("^Since ", "");
     }

@@ -139,7 +139,7 @@ public class Menu extends Screen {
         button(g, W - 24, 6, 18, 16, "X", false, this::onClose);
 
         int tabWidth = (W - 16) / TABS.length;
-        int slide = Math.round(ease("tab", 8 + tab * tabWidth));
+        int slide = Math.round(ease("tab", 8 + Math.min(tab, 5) * tabWidth));
         for (int i = 0; i < TABS.length; i++) {
             int x = 8 + i * tabWidth, n = i;
             g.fill(x + 1, 28, x + tabWidth - 1, 46, over(x, 28, tabWidth, 18) ? 0xFF1E2234 : 0xFF10121C);
@@ -166,6 +166,7 @@ public class Menu extends Screen {
         else if (tab == 3) timerTab(g);
         else if (tab == 6) colorsTab(g);
         else if (tab == 7) alertsTab(g);
+        else if (tab == 8) trackTab(g);
         else details(g, tab == 4);
         g.pose().popMatrix();
         if (moving) effects(g, now, accent);
@@ -418,6 +419,13 @@ public class Menu extends Screen {
         button(g, 206, 212, 120, 16, "Auto colour", false, () -> { pending = -1; tracker.setCustom(item, -1); });
     }
 
+    private void openTrack() {
+        tab = 8;
+        scroll = 0;
+        tabOpened = System.currentTimeMillis();
+        rebuildWidgets();
+    }
+
     private void pickDungeon(String name) {
         selected = name;
         scroll = 0;
@@ -527,6 +535,30 @@ public class Menu extends Screen {
         return this;
     }
 
+    private void trackTab(GuiGraphicsExtractor g) {
+        List<String> dungeons = tracker.menuNames();
+        if (!dungeons.contains(selected)) selected = dungeons.get(0);
+        int at = dungeons.indexOf(selected);
+        button(g, 90, 52, 14, 14, "<", false, () -> pickDungeon(dungeons.get((at + dungeons.size() - 1) % dungeons.size())));
+        button(g, 276, 52, 14, 14, ">", false, () -> pickDungeon(dungeons.get((at + 1) % dungeons.size())));
+        g.centeredText(font, symbol(selected) + selected, W / 2, 55, 0xFFFFFFFF);
+        g.centeredText(font, "Click an item to show or hide it on the panel", W / 2, 70, 0xFF9AA0AE);
+        List<String> items = tracker.trackable(selected);
+        if (items.isEmpty()) g.centeredText(font, "Open this dungeon's drops menu first.", W / 2, 120, 0xFFFFFFFF);
+        scroll = Math.max(0, Math.min(scroll, (items.size() + 1) / 2 * 2 - 18));
+        scroll -= scroll % 2;
+        for (int i = scroll; i < items.size() && i < scroll + 18; i++) {
+            String name = items.get(i);
+            String dungeon = selected;
+            int x = 8 + (i - scroll) % 2 * 184, y = 82 + (i - scroll) / 2 * 17;
+            boolean on = tracker.isPinned(dungeon, name);
+            g.fill(x, y, x + 180, y + 15, on ? 0xFF233A4A : 0xC010121C);
+            g.text(font, on ? "\u2714" : "\u25cb", x + 4, y + 4, on ? 0xFF55FF55 : 0xFF666C80);
+            g.text(font, fit(name, 162), x + 16, y + 4, 0xFF000000 | tracker.color(name));
+            click(x, y, 180, 15, () -> tracker.togglePin(dungeon, name));
+        }
+    }
+
     private void general(GuiGraphicsExtractor g) {
         card(g, 0, 0, "\u2699 Auto Command", Items.COMMAND_BLOCK);
         toggle(g, 0, 0, "auto", "false");
@@ -572,7 +604,11 @@ public class Menu extends Screen {
                     tracker.set("corner", String.valueOf((c + 1) % 4));
                     tracker.set("hudX", "");
                 });
-        button(g, 115, 218, 150, 16, "\u2725 Drag Panels", false, () -> minecraft.gui.setScreen(new MoveScreen(tracker, timers)));
+        boolean credits = tracker.setting("showCredits", "true").equals("true");
+        button(g, 20, 218, 108, 16, "Credits: " + (credits ? "ON" : "OFF"), credits,
+                () -> tracker.set("showCredits", String.valueOf(!credits)));
+        button(g, 252, 218, 108, 16, "\u2756 Track Items", false, () -> openTrack());
+        button(g, 136, 218, 108, 16, "\u2725 Drag Panels", false, () -> minecraft.gui.setScreen(new MoveScreen(tracker, timers)));
     }
 
     private void details(GuiGraphicsExtractor g, boolean stats) {
@@ -598,6 +634,7 @@ public class Menu extends Screen {
             }
         } else {
             rows.addAll(tracker.dropRows(selected));
+            button(g, 8, 228, 96, 11, "Track Items", false, () -> openTrack());
         }
         g.fill(110, 52, W - 8, 228, 0x66000000);
         scroll = Math.max(0, Math.min(scroll, rows.size() - 14));

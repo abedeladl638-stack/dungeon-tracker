@@ -184,7 +184,8 @@ public class Tracker {
     private static final String[][] KNOWN = {
         {"Sakura", "sakura"}, {"Wild West", "west"}, {"Planet X", "planet"},
         {"Ancient Sands", "sand|ancient|sunscar"}, {"Pixel Grove", "pixel|grove"},
-        {"The Arctic", "arctic"}, {"Candyland", "candy"}};
+        {"The Arctic", "arctic"}, {"Candyland", "candy"},
+        {"Dark Forest", "dark|forest"}};
 
     private static boolean matches(String recorded, String menuName) {
         for (String[] d : KNOWN) {
@@ -280,10 +281,10 @@ public class Tracker {
         String n = norm(item);
         String custom = data.getProperty("custom." + n);
         if (custom != null) return Integer.parseInt(custom);
-        if (n.startsWith("5-star")) return 0xAA0000;
+        if (n.startsWith("5-star")) return 0xFF5555;
         if (n.contains("module bag")) return 0xFFFFFF;
         if (n.startsWith("galaxy capsule")) return 0xAA00AA;
-        if (n.startsWith("evolution capsule")) return 0xAA0000;
+        if (n.startsWith("evolution capsule")) return 0xFF5555;
         if (n.startsWith("6-star")) return 0xFF77DD;
         String seen = data.getProperty("color." + n);
         if (seen != null) return Integer.parseInt(seen);
@@ -457,6 +458,35 @@ public class Tracker {
         if (pendingBoss != null && now - pendingAt > 180_000) commitPending();
     }
 
+    /** Every known drop of one dungeon, to choose panel items from. */
+    public List<String> trackable(String dungeon) {
+        java.util.Set<String> names = new TreeSet<>();
+        for (String key : items(dungeon).keySet()) names.add(title(key.split("\\|")[0]));
+        return new ArrayList<>(names);
+    }
+
+    public boolean isPinned(String dungeon, String item) {
+        return setting("pin." + dungeon + "|" + norm(item), "false").equals("true");
+    }
+
+    public void togglePin(String dungeon, String item) {
+        set("pin." + dungeon + "|" + norm(item), String.valueOf(!isPinned(dungeon, item)));
+    }
+
+    /** The extra items chosen for this dungeon's panel, with how many you got. */
+    public List<Row> pinned(String dungeon) {
+        List<Row> rows = new ArrayList<>();
+        for (String item : trackable(dungeon)) {
+            if (!isPinned(dungeon, item)) continue;
+            long count = 0;
+            for (java.util.Map.Entry<String, Long> e : items(dungeon).entrySet()) {
+                if (e.getKey().split("\\|")[0].equals(norm(item))) count += e.getValue();
+            }
+            rows.add(new Row(item + ": " + count, color(item)));
+        }
+        return rows;
+    }
+
     public List<Row> panel() {
         List<Row> rows = new ArrayList<>();
         String dungeon = currentDungeon();
@@ -478,6 +508,7 @@ public class Tracker {
             rows.addAll(capsules(dungeon));
             if (setting("showSince", "true").equals("true")) rows.addAll(since(dungeon));
         }
+        rows.addAll(pinned(dungeon));
         return rows;
     }
 
