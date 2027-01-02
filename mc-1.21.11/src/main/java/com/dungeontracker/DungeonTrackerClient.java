@@ -30,6 +30,15 @@ public class DungeonTrackerClient implements ClientModInitializer {
     private static final int[] LEGACY = {0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xFFAA00,
             0xAAAAAA, 0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF};
 
+    /** An item's name and description, one line each. */
+    private static String describe(net.minecraft.world.item.ItemStack stack) {
+        if (stack.isEmpty()) return "";
+        StringBuilder text = new StringBuilder(stack.getHoverName().getString()).append('\n');
+        ItemLore lore = stack.get(DataComponents.LORE);
+        if (lore != null) lore.lines().forEach(line -> text.append(line.getString()).append('\n'));
+        return text.toString();
+    }
+
     /** The boss bar list is private, so find it by its type. */
     private static void readBars(Abilities abilities, Timers timers, Object overlay) {
         try {
@@ -38,7 +47,9 @@ public class DungeonTrackerClient implements ClientModInitializer {
                 field.setAccessible(true);
                 for (Object bar : ((java.util.Map<?, ?>) field.get(overlay)).values()) {
                     if (bar instanceof net.minecraft.world.BossEvent event) {
-                        abilities.read(event.getName().getString(), System.currentTimeMillis());
+                        var player = Minecraft.getInstance().player;
+                        abilities.read(event.getName().getString(), System.currentTimeMillis(),
+                                player == null ? "" : player.getMainHandItem().getHoverName().getString());
                         timers.read(event.getName().getString(), System.currentTimeMillis());
                     }
                 }
@@ -157,8 +168,13 @@ public class DungeonTrackerClient implements ClientModInitializer {
         });
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("dungeontracker", "abilities"), (graphics, delta) -> {
+            var player = Minecraft.getInstance().player;
+            if (player == null) return;
+            var carried = new java.util.ArrayList<String>();
+            for (int i = 0; i < 9; i++) carried.add(describe(player.getInventory().getItem(i)));
+            carried.add(describe(player.getOffhandItem()));
             var rows = abilities.rows(System.currentTimeMillis(), tracker.setting("laser", "true").equals("true"),
-                    tracker.setting("tech", "true").equals("true"));
+                    tracker.setting("tech", "true").equals("true"), describe(player.getMainHandItem()), carried);
             if (rows.isEmpty()) return;
             var font = Minecraft.getInstance().font;
             boolean background = tracker.setting("abilityBackground", "true").equals("true");

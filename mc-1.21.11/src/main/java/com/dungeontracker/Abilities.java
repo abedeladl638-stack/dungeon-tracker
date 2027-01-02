@@ -18,7 +18,14 @@ public class Abilities {
     private int laserPercent = 0;
     private long laserSeen = 0;
 
+    private final Map<String, String> owner = new LinkedHashMap<>();
+
     public void read(String bar, long now) {
+        read(bar, now, "");
+    }
+
+    /** held is the name of the item in your hand, which owns a cooldown that has just started. */
+    public void read(String bar, long now, String held) {
         String text = bar.replaceAll("\u00a7.", "").trim();
         Matcher laser = LASER.matcher(text);
         if (laser.matches()) {
@@ -31,6 +38,7 @@ public class Abilities {
         Matcher cooldown = COOLDOWN.matcher(text);
         if (cooldown.matches()) {
             String name = cooldown.group(1).trim();
+            if (readyAt.getOrDefault(name, 0L) <= now) owner.put(name, held);
             readyAt.put(name, now + (long) (Double.parseDouble(cooldown.group(2)) * 1000));
             announced.put(name, false);
         }
@@ -48,7 +56,28 @@ public class Abilities {
         return any;
     }
 
-    public List<Tracker.Row> rows(long now, boolean laser, boolean tech) {
+    /** Whether an item is the one this ability came from, by its name or description. */
+    private boolean belongs(String ability, String itemText) {
+        String text = itemText.toLowerCase();
+        String held = owner.getOrDefault(ability, "").toLowerCase();
+        return text.contains(ability.toLowerCase()) || (!held.isEmpty() && text.startsWith(held + "\n"));
+    }
+
+    /**
+     * Only the abilities of the tech you are using: those of the item in hand, or, while you hold
+     * something else, those of items still in your hotbar or off hand.
+     */
+    private java.util.Set<String> current(String held, List<String> carried) {
+        java.util.Set<String> inHand = new java.util.HashSet<>();
+        java.util.Set<String> nearby = new java.util.HashSet<>();
+        for (String name : readyAt.keySet()) {
+            if (belongs(name, held)) inHand.add(name);
+            if (carried.stream().anyMatch(item -> belongs(name, item))) nearby.add(name);
+        }
+        return inHand.isEmpty() ? nearby : inHand;
+    }
+
+    public List<Tracker.Row> rows(long now, boolean laser, boolean tech, String held, List<String> carried) {
         List<Tracker.Row> rows = new ArrayList<>();
         if (laser && now - laserSeen < 500) {
             int color = laserState.startsWith("FIR") ? 0xFF5555 : laserState.startsWith("COOL") ? 0x9AA0AE
@@ -56,9 +85,10 @@ public class Abilities {
             rows.add(new Tracker.Row(laserName + "  " + laserPercent + "%  " + laserState, color));
         }
         if (tech) {
-            readyAt.forEach((name, at) -> rows.add(now >= at
+            java.util.Set<String> shown = current(held, carried);
+            readyAt.forEach((name, at) -> { if (shown.contains(name)) rows.add(now >= at
                     ? new Tracker.Row(name + "  READY", 0x55FF55)
-                    : new Tracker.Row(name + "  " + (at - now + 999) / 1000 + "s", 0xFFFF55)));
+                    : new Tracker.Row(name + "  " + (at - now + 999) / 1000 + "s", 0xFFFF55)); });
         }
         return rows;
     }
